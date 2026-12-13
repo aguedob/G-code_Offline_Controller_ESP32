@@ -101,6 +101,11 @@ public:
 
 private:
     TFT_eSPI tft;
+#ifdef E32R28T
+    uint16_t touchCalibration[5] = {};
+    uint16_t touchReadChannel(uint8_t command);
+    bool touchReadRaw(uint16_t &x, uint16_t &y);
+#endif
     bool panelAsleep = false;
     unsigned long panelSleptAt = 0;
 };
