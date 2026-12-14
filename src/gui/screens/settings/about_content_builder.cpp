@@ -92,12 +92,14 @@ void AboutContentBuilder::refresh()
     }
 
     IStorageDriver& usb = storage.getDriver(StorageSource::USB);
+    // The E32R28T has no CH376S. Polling its unconfigured interrupt pin can hang.
+    const bool usbControllerReady = storage.Ch376Available();
     if (usb.isBusy())
     {
         usbBar.setValue(0);
         usbValue.setText("USB in use during job");
     }
-    else if (usb.isAvailable() && usb.totalBytes() > 0)
+    else if (usbControllerReady && usb.isAvailable() && usb.totalBytes() > 0)
     {
         uint64_t total = usb.totalBytes();
         uint64_t free = usb.freeBytes();
