@@ -32,8 +32,9 @@ private:
     int16_t contentHeight = 0;
 
     bool dragging = false;
-    int16_t lastTouchY = 0;
-    int16_t totalDragDistance = 0;
+    TouchPoint pressPoint{};
+    int16_t initialScrollOffset = 0;
+    bool moved = false;
 
     static constexpr int16_t TAP_THRESHOLD = 8;
 

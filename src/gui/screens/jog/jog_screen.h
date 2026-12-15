@@ -1,37 +1,40 @@
 #pragma once
 
 #include "../../core/screen.h"
-#include "../../theme.h"
-#include "../../widgets/label/label_widget.h"
 #include "../../widgets/button/button_widget.h"
-#include "../../../machine/grbl_controller.h"
+#include "../../widgets/position/position_widget.h"
 #include "../../../app/app_settings_manager.h"
 
 class JogScreen : public IScreen
 {
 public:
-    JogScreen(GrblController& grblController, AppSettingsManager& appSettingsManager);
+    JogScreen(GrblController& grbl, AppSettingsManager& appSettings);
 
     void update() override;
+    void draw(DisplayManager& display) override;
+    void onExit() override;
+    void setMotionBusy(bool busy) { motionBusy = busy; }
 
 private:
     GrblController& grbl;
     AppSettingsManager& appSettings;
+    PositionWidget position;
 
-    LabelWidget stepLabel;
-    ButtonWidget step01Button, step1Button, step10Button;
+    ButtonWidget step01Button, step1Button, step10Button, setupButton;
+    ButtonWidget xPlusButton, yPlusButton, zPlusButton;
+    ButtonWidget xMinusButton, yMinusButton, zMinusButton;
 
-    ButtonWidget xPlusButton, xMinusButton;
-    ButtonWidget yPlusButton, yMinusButton;
-    ButtonWidget zPlusButton, zMinusButton;
+    ButtonWidget homeButton, zeroXYButton, zeroZButton;
+    ButtonWidget probeButton, unlockButton, backButton;
 
-    ButtonWidget homeButton;
-    ButtonWidget setXZeroButton, setYZeroButton, setZZeroButton;
-    ButtonWidget probeZButton;
-    ButtonWidget unlockMachineButton;
-
+    std::vector<Widget*> jogWidgets;
+    std::vector<Widget*> setupWidgets;
+    bool clearContent = false;
+    bool motionBusy = false;
     float jogStep = 1.0f;
-    bool waitingForProbeZero = false;
 
+    bool isConnected() const;
+    bool canMove() const;
+    void showSetup(bool show);
     void selectStep(float step, ButtonWidget* selectedButton);
 };

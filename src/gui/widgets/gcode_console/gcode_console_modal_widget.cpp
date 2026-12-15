@@ -20,11 +20,11 @@ GcodeConsoleModalWidget::GcodeConsoleModalWidget(const Rect& screenBounds, GrblC
       panel(panelBounds(screenBounds), Theme::Panel, 10),
       titleLabel(Rect{(int16_t)(screenBounds.x + 16), (int16_t)(screenBounds.y + 12), 200, 20}, tr(StringId::Console_Title), Theme::Text, 2, Theme::Panel, false),
       closeButton(
-          Rect{(int16_t)(screenBounds.x + screenBounds.width - 40), (int16_t)(screenBounds.y + 10), 26, 24},
+          Rect{(int16_t)(screenBounds.x + screenBounds.width - 56), (int16_t)(screenBounds.y + 8), 44, 44},
           Icons::Back, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT,
           Theme::Panel, Theme::Text, false),
-      consoleLog(Rect{(int16_t)(screenBounds.x + 10), (int16_t)(screenBounds.y + 40), (int16_t)(screenBounds.width - 20), (int16_t)(screenBounds.height - 82)}, 16),
-      commandInputRow(Rect{(int16_t)(screenBounds.x + 10), (int16_t)(screenBounds.y + screenBounds.height - 39), (int16_t)(screenBounds.width - 20), 32}, tr(StringId::Console_Command)),
+      consoleLog(Rect{(int16_t)(screenBounds.x + 10), (int16_t)(screenBounds.y + 54), (int16_t)(screenBounds.width - 20), (int16_t)(screenBounds.height - 106)}, 16),
+      commandInputRow(Rect{(int16_t)(screenBounds.x + 10), (int16_t)(screenBounds.y + screenBounds.height - 50), (int16_t)(screenBounds.width - 20), 44}, tr(StringId::Console_Command)),
       commandKeyboard(Rect{screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height})
 {
     closeButton.setOnPress([this]() { hide(); });
@@ -75,7 +75,7 @@ void GcodeConsoleModalWidget::draw(DisplayManager& display)
 
     if (dirty)
     {
-        display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Border);
+        display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Background);
         dirty = false;
 
         panel.invalidate();

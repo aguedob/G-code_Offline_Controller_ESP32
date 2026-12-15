@@ -46,7 +46,6 @@ private:
     bool dragging = false;
     int16_t lastTouchY = 0;
     int16_t totalDragDistance = 0;
-    unsigned long pressStartTime = 0;
 
     float velocity = 0;
     bool inertiaActive = false;
@@ -55,7 +54,6 @@ private:
     SelectCallback onSelect;
 
     static constexpr int16_t TAP_THRESHOLD = 8;
-    static constexpr unsigned long MIN_TAP_DURATION_MS = 30;
     static constexpr float FRICTION = 0.92f;
     static constexpr float MIN_VELOCITY = 0.5f;
 

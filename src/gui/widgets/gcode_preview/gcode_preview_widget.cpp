@@ -27,19 +27,17 @@ void GCodePreviewWidget::recalculateScale()
     float projectWidth = maxX - minX;
     float projectHeight = maxY - minY;
 
-    if (projectWidth <= 0 || projectHeight <= 0)
-    {
-        scale = 1.0f;
-        return;
-    }
-
     int16_t availableWidth = bounds.width - (PADDING * 2);
     int16_t availableHeight = bounds.height - (PADDING * 2);
 
-    float scaleX = availableWidth / projectWidth;
-    float scaleY = availableHeight / projectHeight;
-
-    scale = min(scaleX, scaleY);
+    if (projectWidth > 0 && projectHeight > 0)
+        scale = min(availableWidth / projectWidth, availableHeight / projectHeight);
+    else if (projectWidth > 0)
+        scale = availableWidth / projectWidth;
+    else if (projectHeight > 0)
+        scale = availableHeight / projectHeight;
+    else
+        scale = 1.0f;
 
     float drawnWidth = projectWidth * scale;
     float drawnHeight = projectHeight * scale;
@@ -70,8 +68,12 @@ void GCodePreviewWidget::addPoint(float x, float y)
     invalidate();
 }
 
-void GCodePreviewWidget::setCursor(float x, float y)
+void GCodePreviewWidget::setCursor(bool visible, float x, float y)
 {
+    if (cursorVisible == visible && (!visible || (cursorX == x && cursorY == y)))
+        return;
+
+    cursorVisible = visible;
     cursorX = x;
     cursorY = y;
     invalidate();
@@ -98,11 +100,21 @@ void GCodePreviewWidget::draw(DisplayManager& display)
     display.setClipRect(bounds.x, bounds.y, bounds.width, bounds.height);
 
     display.fillRect(bounds.x, bounds.y, bounds.width, bounds.height, backgroundColor);
-    display.drawRect(bounds.x, bounds.y, bounds.width, bounds.height, Theme::Border);
+    for (int16_t x = bounds.x + 12; x < bounds.x + bounds.width; x += 16)
+        display.drawLine(x, bounds.y, x, bounds.y + bounds.height - 1, Theme::Panel);
+    for (int16_t y = bounds.y + 10; y < bounds.y + bounds.height; y += 12)
+        display.drawLine(bounds.x, y, bounds.x + bounds.width - 1, y, Theme::Panel);
 
     if (showDisabledMessage)
     {
         display.drawText(tr(StringId::Home_Preview), bounds.x + 8, bounds.y + bounds.height / 2 - 8, Theme::TextSecondary, 1);
+        display.clearClipRect();
+        dirty = false;
+        return;
+    }
+
+    if (pointCount == 0)
+    {
         display.clearClipRect();
         dirty = false;
         return;
@@ -120,13 +132,14 @@ void GCodePreviewWidget::draw(DisplayManager& display)
         display.drawLine(x1, y1, x2, y2, segmentColor);
     }
 
-    int16_t cx, cy;
-    worldToScreen(cursorX, cursorY, cx, cy);
-
-    constexpr int16_t CURSOR_SIZE = 4;
-
-    display.drawLine(cx - CURSOR_SIZE, cy, cx + CURSOR_SIZE, cy, cursorColor);
-    display.drawLine(cx, cy - CURSOR_SIZE, cx, cy + CURSOR_SIZE, cursorColor);
+    if (cursorVisible && cursorX >= minX && cursorX <= maxX && cursorY >= minY && cursorY <= maxY)
+    {
+        int16_t cx, cy;
+        worldToScreen(cursorX, cursorY, cx, cy);
+        constexpr int16_t size = 4;
+        display.drawLine(cx - size, cy, cx + size, cy, cursorColor);
+        display.drawLine(cx, cy - size, cx, cy + size, cursorColor);
+    }
 
     display.clearClipRect();
 

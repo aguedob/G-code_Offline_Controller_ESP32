@@ -9,6 +9,8 @@ void GrblController::begin(HardwareSerial &serialPort, unsigned long baud, int8_
 void GrblController::beginSimulated()
 {
     simulated = true;
+    status.positionValid = status.workPosition = true;
+    status.feedOverride = status.spindleOverride = 100;
     status.state = GrblState::Idle;
     connectionState = GrblConnectionState::Connected;
 
@@ -71,6 +73,7 @@ void GrblController::feedHold()
     if (simulated)
     {
         status.state = GrblState::Hold;
+        status.holdComplete = true;
         return;
     }
     if (serial)
@@ -96,6 +99,27 @@ void GrblController::softReset()
     }
     if (serial)
         serial->write(0x18);
+}
+
+void GrblController::adjustOverride(GrblOverride target, int8_t direction)
+{
+    if (connectionState != GrblConnectionState::Connected ||
+        (status.state != GrblState::Run && status.state != GrblState::Hold))
+        return;
+
+    uint8_t& value = target == GrblOverride::Feed ? status.feedOverride : status.spindleOverride;
+    if (value == 0)
+        return;
+
+    if (simulated)
+    {
+        value = direction == 0 ? 100 : constrain(value + (direction > 0 ? 10 : -10), 10, 200);
+        return;
+    }
+
+    const uint8_t reset = target == GrblOverride::Feed ? 0x90 : 0x99;
+    if (serial)
+        serial->write(static_cast<uint8_t>(reset + (direction == 0 ? 0 : direction > 0 ? 1 : 2)));
 }
 
 bool GrblController::hasPendingOk() const { return okFlag || errorFlag; }
@@ -161,6 +185,8 @@ void GrblController::update()
         {
             connectionState = GrblConnectionState::Disconnected;
             settingsLoaded = false;
+            status = GrblStatus{};
+            workOffsetKnown = false;
         }
     }
 }
@@ -202,7 +228,9 @@ void GrblController::processLine(const String &line)
 
     if (line.startsWith("Grbl"))
     {
-        firmwareVersion = line; // ej: "Grbl 1.1h ['$' for help]"
+        firmwareVersion = line;
+        status = GrblStatus{};
+        workOffsetKnown = false;
         settingsRequested = false;
         return;
     }
@@ -228,6 +256,8 @@ void GrblController::parseStatusReport(const String &line)
     int pipe1 = line.indexOf('|');
     String stateStr = (pipe1 > 0) ? line.substring(1, pipe1) : line.substring(1, line.length() - 1);
 
+    status.holdComplete = stateStr == "Hold:0";
+
     if (stateStr == "Idle")
         status.state = GrblState::Idle;
     else if (stateStr == "Run")
@@ -245,24 +275,50 @@ void GrblController::parseStatusReport(const String &line)
     else if (stateStr == "Sleep")
         status.state = GrblState::Sleep;
 
-    int posIndex = line.indexOf("WPos:");
-    if (posIndex < 0)
-        posIndex = line.indexOf("MPos:");
+    else if (stateStr == "Jog")
+        status.state = GrblState::Jog;
+    else
+        status.state = GrblState::Unknown;
 
-    if (posIndex >= 0)
+    auto readPosition = [&](const char* field, float& x, float& y, float& z) {
+        const int index = line.indexOf(field);
+        if (index < 0)
+            return false;
+        float coordinates[3];
+        if (sscanf(line.c_str() + index + strlen(field), "%f,%f,%f",
+                   &coordinates[0], &coordinates[1], &coordinates[2]) != 3)
+            return false;
+        x = coordinates[0];
+        y = coordinates[1];
+        z = coordinates[2];
+        return true;
+    };
+    if (readPosition("|WCO:", workOffsetX, workOffsetY, workOffsetZ))
+        workOffsetKnown = true;
+
+    if (readPosition("|WPos:", status.x, status.y, status.z))
     {
-        int start = posIndex + 5;
-        int end = line.indexOf('|', start);
-        if (end < 0)
-            end = line.indexOf('>', start);
+        status.positionValid = status.workPosition = true;
+    }
+    else if (readPosition("|MPos:", status.x, status.y, status.z))
+    {
+        status.positionValid = true;
+        status.workPosition = workOffsetKnown;
+        if (workOffsetKnown)
+        {
+            status.x -= workOffsetX;
+            status.y -= workOffsetY;
+            status.z -= workOffsetZ;
+        }
+    }
 
-        String posStr = line.substring(start, end);
-        int c1 = posStr.indexOf(',');
-        int c2 = posStr.indexOf(',', c1 + 1);
-
-        status.x = posStr.substring(0, c1).toFloat();
-        status.y = posStr.substring(c1 + 1, c2).toFloat();
-        status.z = posStr.substring(c2 + 1).toFloat();
+    const int overrides = line.indexOf("|Ov:");
+    unsigned feed, rapid, spindle;
+    if (overrides >= 0 && sscanf(line.c_str() + overrides + 4, "%u,%u,%u", &feed, &rapid, &spindle) == 3 &&
+        feed > 0 && feed <= 255 && spindle > 0 && spindle <= 255)
+    {
+        status.feedOverride = feed;
+        status.spindleOverride = spindle;
     }
 
     int fsIndex = line.indexOf("FS:");
@@ -346,6 +402,17 @@ void GrblController::setWorkZero()
     sendLine("G10 L20 P1 X0 Y0 Z0");
 }
 
+void GrblController::setWorkZeroXY()
+{
+    if (simulated)
+    {
+        status.x = status.y = 0;
+        okFlag = true;
+        return;
+    }
+    sendLine("G10 L20 P0 X0 Y0");
+}
+
 void GrblController::setSpindlePower(float percent, bool clockwise)
 {
     percent = constrain(percent, 0.0f, 100.0f);
@@ -373,7 +440,7 @@ void GrblController::setSpindlePower(float percent, bool clockwise)
 
 void GrblController::setWorkZeroAxis(char axis)
 {
-    String cmd = "G10 L20 P1 ";
+    String cmd = "G10 L20 P0 ";
     cmd += axis;
     cmd += "0";
 
@@ -393,9 +460,17 @@ void GrblController::setWorkZeroAxis(char axis)
     sendLine(cmd);
 }
 
+bool GrblController::canProbeZ() const
+{
+    return connectionState == GrblConnectionState::Connected &&
+           status.state == GrblState::Idle && status.positionValid && status.workPosition &&
+           isfinite(status.z) && (simulated || (settingsLoaded && settings.present[13]));
+}
+
 void GrblController::probeZ(float maxDistance, float feedRate)
 {
-    String cmd = "G38.2 Z-" + String(maxDistance, 1) + " F" + String(feedRate, 0);
+    if (!canProbeZ() || !isfinite(maxDistance) || !isfinite(feedRate) || maxDistance <= 0 || feedRate <= 0)
+        return;
 
     if (simulated)
     {
@@ -405,7 +480,9 @@ void GrblController::probeZ(float maxDistance, float feedRate)
         return;
     }
 
-    sendLine(cmd);
+    // The report may be in inches even though the commanded distance is in mm.
+    const float zMm = status.z * (settings.get(13) > 0.5f ? 25.4f : 1.0f);
+    sendLine("G21 G90 G38.2 Z" + String(zMm - maxDistance, 3) + " F" + String(feedRate, 0));
 }
 
 void GrblController::requestSettings()

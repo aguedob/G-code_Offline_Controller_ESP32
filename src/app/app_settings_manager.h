@@ -38,6 +38,8 @@ public:
     void setScreenSleepMinutes(uint16_t minutes);
     bool isBuzzerEnabled() const;
     void setBuzzerEnabled(bool enabled);
+    bool isOtaEnabled() const;
+    void setOtaEnabled(bool enabled);
 
 private:
     Preferences prefs;
@@ -50,6 +52,7 @@ private:
     float safeZHeight = SAFE_Z_HEIGHT;
     bool framingEnabled = FRAMING_ENABLED_DEFAULT;
     bool buzzerEnabled = BUZZER_ENABLED_DEFAULT;
+    bool otaEnabled = false;
     AppLanguage language = AppLanguage::English;
 };
 

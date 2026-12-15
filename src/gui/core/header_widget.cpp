@@ -1,12 +1,13 @@
 #include "header_widget.h"
+#include "../lucide_icons.h"
 
 HeaderWidget::HeaderWidget(const Rect& bounds)
-    : titleLabel(Rect{static_cast<short>(bounds.x + 34), static_cast<short>(bounds.y + 4), static_cast<short>(126), static_cast<short>(20)}, "", Theme::Text, static_cast<short>(2), Theme::Background),
-      sdIcon(Rect{static_cast<short>(bounds.x + bounds.width - 70), static_cast<short>(bounds.y + 6), Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT}, Icons::MicroSd, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT, Theme::TextSecondary, Theme::Background),
-      wifiIcon(Rect{static_cast<short>(bounds.x + bounds.width - 22), static_cast<short>(bounds.y + 6), Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT}, Icons::Wifi, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT, Theme::TextSecondary, Theme::Background),
-      machineIcon(Rect{static_cast<short>(bounds.x + bounds.width - 94), static_cast<short>(bounds.y + 6), Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT}, Icons::MachineDisconnected, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT, Theme::TextSecondary),
-      usbIcon(Rect{static_cast<short>(bounds.x + bounds.width - 46), static_cast<short>(bounds.y + 6), Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT}, Icons::UsbDisconnected, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT, Theme::TextSecondary),
-      consoleButton(Rect{static_cast<short>(bounds.x + 10), static_cast<short>(bounds.y + 4), 22, 22}, Icons::Console, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT, Theme::Background, Theme::TextSecondary, false)
+    : bounds(bounds),
+      titleLabel(Rect{6, 4, 112, 24}, "CNC CONTROL", Theme::Text, 2, Theme::Panel, false),
+      machineLabel(Rect{122, 4, 96, 24}, "Disconnected", Theme::Error, 2, Theme::Panel, false),
+      sdIcon(Rect{222, 6, 20, 20}, Lucide::Storage, 20, 20, Theme::TextSecondary, Theme::Panel),
+      wifiIcon(Rect{249, 6, 20, 20}, Lucide::Wifi, 20, 20, Theme::TextSecondary, Theme::Panel),
+      consoleButton(Rect{275, 0, 45, 32}, Lucide::Console, 20, 20, Theme::Panel, Theme::Text, false)
 {}
 
 void HeaderWidget::setTitle(const String& title)
@@ -16,35 +17,49 @@ void HeaderWidget::setTitle(const String& title)
 
 void HeaderWidget::setSdStatus(bool ready)
 {
-    sdIcon.setIcon(ready ? Icons::MicroSd : Icons::NoMicroSd);
-    sdIcon.setColor(ready ? Theme::TextSecondary : Theme::Error);
+    sdIcon.setColor(ready ? Theme::Success : Theme::TextSecondary);
 }
 
 void HeaderWidget::setWifiStatus(bool connected)
 {
-    wifiIcon.setIcon(connected ? Icons::Wifi : Icons::NoWifi);
-    wifiIcon.setColor(connected ? Theme::TextSecondary : Theme::Error);
+    wifiIcon.setColor(connected ? Theme::Success : Theme::TextSecondary);
 }
 
-void HeaderWidget::setUsbStatus(bool connected)
+void HeaderWidget::setMachineStatus(bool connected, GrblState state)
 {
-    usbIcon.setIcon(connected ? Icons::UsbConnected : Icons::UsbDisconnected);
-    usbIcon.setColor(connected ? Theme::TextSecondary : Theme::Error);
-}
-
-void HeaderWidget::setMachineStatus(bool connected)
-{
-    machineIcon.setIcon(connected ? Icons::MachineConnected : Icons::MachineDisconnected);
-    machineIcon.setColor(connected ? Theme::Success : Theme::Error);
+    const char* text = "Disconnected";
+    uint16_t color = Theme::Error;
+    if (connected)
+    {
+        switch (state)
+        {
+        case GrblState::Idle: text = "Idle"; color = Theme::Success; break;
+        case GrblState::Run: text = "Run"; color = Theme::Success; break;
+        case GrblState::Hold: text = "Hold"; color = Theme::Warning; break;
+        case GrblState::Alarm: text = "Alarm"; break;
+        case GrblState::Door: text = "Door"; color = Theme::Warning; break;
+        case GrblState::Check: text = "Check"; color = Theme::Warning; break;
+        case GrblState::Home: text = "Homing"; color = Theme::Warning; break;
+        case GrblState::Jog: text = "Jog"; color = Theme::Success; break;
+        case GrblState::Sleep: text = "Sleep"; color = Theme::Warning; break;
+        default: text = "Connecting"; color = Theme::TextSecondary; break;
+        }
+    }
+    machineLabel.setText(text);
+    machineLabel.setColor(color);
 }
 
 void HeaderWidget::draw(DisplayManager& display)
 {
+    if (dirty)
+    {
+        display.fillRect(bounds.x, bounds.y, bounds.width, bounds.height, Theme::Panel);
+        dirty = false;
+    }
     titleLabel.draw(display);
+    machineLabel.draw(display);
     sdIcon.draw(display);
-    usbIcon.draw(display);
     wifiIcon.draw(display);
-    machineIcon.draw(display);
     consoleButton.draw(display);
 }
 

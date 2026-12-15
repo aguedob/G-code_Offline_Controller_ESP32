@@ -50,51 +50,76 @@ bool ScrollPanelWidget::handleTouch(const TouchEvent& event)
     {
         case TouchType::Pressed:
             dragging = true;
-            lastTouchY = event.point.y;
-            totalDragDistance = 0;
-            break;
+            pressPoint = event.point;
+            initialScrollOffset = scrollOffset;
+            moved = false;
+            return true;
 
         case TouchType::Move:
         {
             if (!dragging) return false;
 
-            int16_t delta = lastTouchY - event.point.y;
-            scrollOffset += delta;
-            clampScroll();
-
-            totalDragDistance += abs(delta);
-            lastTouchY = event.point.y;
-
-            repositionChildren();
-            invalidate();
+            const int16_t delta = pressPoint.y - event.point.y;
+            moved = moved || abs(delta) >= TAP_THRESHOLD ||
+                    abs(static_cast<int>(pressPoint.x) - event.point.x) >= TAP_THRESHOLD;
+            if (moved)
+            {
+                const int16_t previous = scrollOffset;
+                scrollOffset = initialScrollOffset + delta;
+                clampScroll();
+                if (scrollOffset != previous)
+                {
+                    repositionChildren();
+                    invalidate();
+                }
+            }
             return true;
         }
 
         case TouchType::Released:
+            if (!dragging) return false;
             dragging = false;
-            break;
+            if (!moved && bounds.contains(event.point.x, event.point.y) &&
+                abs(static_cast<int>(pressPoint.x) - event.point.x) < TAP_THRESHOLD &&
+                abs(static_cast<int>(pressPoint.y) - event.point.y) < TAP_THRESHOLD)
+            {
+                for (auto& entry : children)
+                {
+                    Widget* child = entry.widget;
+                    const Rect childBounds = child->getBounds();
+                    if (childBounds.contains(pressPoint.x, pressPoint.y) &&
+                        childBounds.contains(event.point.x, event.point.y) &&
+                        child->handleTouch({TouchType::Pressed, pressPoint}))
+                    {
+                        child->handleTouch(event);
+                        return true;
+                    }
+                }
+            }
+            return true;
 
         default:
             return false;
     }
-
-    // I only let children receive the touch if it was NOT a meaningful drag (i.e., a real touch)
-    if (totalDragDistance < TAP_THRESHOLD)
-    {
-        for (auto& entry : children)
-        {
-            if (entry.widget->handleTouch(event))
-                return true;
-        }
-    }
-
-    return true;
 }
 
 void ScrollPanelWidget::draw(DisplayManager& display)
 {
     if (!dirty)
-        return;
+    {
+        for (const auto& entry : children)
+        {
+            const Rect& child = entry.widget->getBounds();
+            if (child.y < bounds.y + bounds.height && child.y + child.height > bounds.y &&
+                entry.widget->needsRedraw())
+            {
+                dirty = true;
+                break;
+            }
+        }
+        if (!dirty)
+            return;
+    }
 
     display.setClipRect(bounds.x, bounds.y, bounds.width, bounds.height);
     display.fillRect(bounds.x, bounds.y, bounds.width, bounds.height, Theme::Background);

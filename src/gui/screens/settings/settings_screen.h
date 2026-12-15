@@ -144,6 +144,8 @@ private:
 
     WifiNetworkListWidget networkList;
     LabelWidget wifiDetailLabel;
+    LabelWidget otaLabel;
+    ToggleWidget otaToggle;
     KeyboardModalWidget passwordKeyboard;
     String pendingSsid;
 

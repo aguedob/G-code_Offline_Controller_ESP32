@@ -21,7 +21,7 @@ struct GrblSettings
 
 enum class GrblState
 {
-    Unknown, Idle, Run, Hold, Alarm, Door, Check, Home, Sleep
+    Unknown, Idle, Run, Hold, Alarm, Door, Check, Home, Sleep, Jog
 };
 
 struct GrblStatus
@@ -30,7 +30,14 @@ struct GrblStatus
     float x = 0, y = 0, z = 0;
     float feedRate = 0;
     float spindleSpeed = 0;
+    bool positionValid = false;
+    bool workPosition = false;
+    bool holdComplete = false;
+    uint8_t feedOverride = 0;
+    uint8_t spindleOverride = 0;
 };
+
+enum class GrblOverride { Feed, Spindle };
 
 struct ConsoleEntry
 {
@@ -51,6 +58,7 @@ public:
     void feedHold();   // '!'
     void cycleStart(); // '~'
     void softReset();  // 0x18
+    void adjustOverride(GrblOverride target, int8_t direction);
 
     bool hasPendingOk() const;
     bool consumeOk();
@@ -60,9 +68,11 @@ public:
     void jogCancel();
     void home();
     void setWorkZero();
+    void setWorkZeroXY();
     void setSpindlePower(float percent, bool clockwise = true);
     void setWorkZeroAxis(char axis); 
     void probeZ(float maxDistance, float feedRate);
+    bool canProbeZ() const;
 
     void requestSettings(); // "$$"
 
@@ -91,6 +101,8 @@ private:
     HardwareSerial* serial = nullptr;
     String lineBuffer;
     GrblStatus status;
+    float workOffsetX = 0, workOffsetY = 0, workOffsetZ = 0;
+    bool workOffsetKnown = false;
     String firmwareVersion = "NONE";
     bool okFlag = false;
     bool errorFlag = false;

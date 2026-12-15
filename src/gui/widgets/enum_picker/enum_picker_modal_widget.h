@@ -4,6 +4,7 @@
 #include <functional>
 
 #include "../../core/rect.h"
+#include "../../core/scroll_panel_widget.h"
 #include "../../widgets/panel/panel_widget.h"
 #include "../../widgets/label/label_widget.h"
 #include "../../widgets/button/button_widget.h"
@@ -36,6 +37,8 @@ private:
 
     PanelWidget panel;
     LabelWidget titleLabel;
+    ButtonWidget cancelButton;
+    ScrollPanelWidget options;
     ButtonWidget optionButtons[MAX_OPTIONS];
     uint8_t optionCount = 0;
 

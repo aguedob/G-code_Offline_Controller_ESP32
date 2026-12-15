@@ -78,7 +78,7 @@ bool GrblSettingsListWidget::handleTouch(const TouchEvent& event)
             if (!dragging) return false;
             dragging = false;
 
-            if (totalDragDistance < TAP_THRESHOLD)
+            if (totalDragDistance < TAP_THRESHOLD && bounds.contains(event.point.x, event.point.y))
             {
                 int16_t relativeY = (event.point.y - bounds.y) + scrollOffset;
                 uint8_t index = relativeY / rowHeight;

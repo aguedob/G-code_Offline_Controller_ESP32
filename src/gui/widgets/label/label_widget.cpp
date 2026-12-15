@@ -42,6 +42,9 @@ void LabelWidget::setAllowTruncate(bool allow)
 
 void LabelWidget::setBadge(uint16_t color, uint8_t radius)
 {
+    if (hasBadge && badgeColor == color && badgeRadius == radius)
+        return;
+
     hasBadge = true;
     badgeColor = color;
     badgeRadius = radius;

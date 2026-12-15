@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../widgets/sidebar/sidebar_widget.h"
+#include "../widgets/navigation/navigation_bar.h"
 #include "header_widget.h"
 #include "screen.h"
 
@@ -10,8 +10,8 @@ public:
     static constexpr uint8_t MAX_SCREENS = 8;
 
     ScreenManager(
-        const Rect& sidebarBounds,
-        const SidebarItem* items,
+        const Rect& navigationBounds,
+        const NavigationItem* items,
         uint8_t itemCount,
         const Rect& headerBounds);
 
@@ -23,9 +23,8 @@ public:
     
 
     void setSdStatus(bool ready);
-    void setUsbStatus(bool connected);
     void setWifiStatus(bool connected);
-    void setMachineStatus(bool connected);
+    void setMachineStatus(bool connected, GrblState state);
     void showInitialScreen(uint8_t id);
     void switchToScreen(uint8_t id);
 
@@ -40,11 +39,8 @@ private:
         String title;
     };
 
-    SidebarWidget sidebar;
+    NavigationBar navigation;
     HeaderWidget header;
-
-    Rect sidebarBounds;
-    Rect headerBounds;
 
     ScreenEntry screens[MAX_SCREENS];
     uint8_t currentId = 0;

@@ -5,8 +5,8 @@ NumericPadModalWidget::NumericPadModalWidget(const Rect& screenBounds)
       panel(Rect{screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height}, Theme::Panel, 0),
       
       // Title and Input aligned proportionally above
-      titleLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 8), (int16_t)(screenBounds.width - 16), 18}, "", Theme::TextSecondary, 1, Theme::Panel, false),
-      inputLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 30), (int16_t)(screenBounds.width - 16), 26}, "", Theme::Text, 2, Theme::Panel, false),
+      titleLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 4), (int16_t)(screenBounds.width - 16), 16}, "", Theme::TextSecondary, 1, Theme::Panel, false),
+      inputLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 19), (int16_t)(screenBounds.width - 16), 23}, "", Theme::Text, 2, Theme::Panel, false),
       
       // Temporary initializations (dynamically recalculated in the constructor body)
       dotButton(Rect{0, 0, 0, 0}, "."),
@@ -15,49 +15,32 @@ NumericPadModalWidget::NumericPadModalWidget(const Rect& screenBounds)
       cancelButton(Rect{0, 0, 0, 0}, tr(StringId::Modal_Cancel)),
       submitButton(Rect{0, 0, 0, 0}, tr(StringId::Modal_Ok))
 {
-    // ---- BUTTON GRID CONFIGURATION ----
-    int16_t paddingX = 8;
-    int16_t gap = 4; // Space between buttons
-    int16_t keyW = (screenBounds.width - (2 * paddingX) - (2 * gap)) / 3;
-    int16_t keyH = 30;
-    int16_t startY = screenBounds.y + 64; // Starts just below the input display
+    constexpr int16_t padding = 8;
+    constexpr int16_t gap = 4;
+    constexpr int16_t keyHeight = 44;
+    const int16_t keyWidth = (screenBounds.width - 2 * padding - 3 * gap) / 4;
 
-    // X coordinates of the 3 columns
-    int16_t col0_X = screenBounds.x + paddingX;
-    int16_t col1_X = screenBounds.x + paddingX + keyW + gap;
-    int16_t col2_X = screenBounds.x + paddingX + 2 * (keyW + gap);
+    auto key = [&](int16_t column, int16_t row, int16_t width = 1) -> Rect {
+        return {static_cast<int16_t>(screenBounds.x + padding + column * (keyWidth + gap)),
+                static_cast<int16_t>(screenBounds.y + 46 + row * (keyHeight + gap)),
+                static_cast<int16_t>(width * keyWidth + (width - 1) * gap), keyHeight};
+    };
 
-    // ---- ROWS 0, 1, 2: Digits 1 to 9 ----
     for (uint8_t i = 0; i < 9; i++)
     {
-        int16_t col = i % 3;
-        int16_t row = i / 3;
-        int16_t btnX = screenBounds.x + paddingX + col * (keyW + gap);
-        int16_t btnY = startY + row * (keyH + gap);
-
-        digitButtons[i] = ButtonWidget(Rect{btnX, btnY, keyW, keyH}, String(i + 1));
-
-        uint8_t digit = i + 1;
+        const uint8_t digit = i + 1;
+        digitButtons[i] = ButtonWidget(key(i % 3, i / 3), String(digit));
         digitButtons[i].setOnPress([this, digit]() { appendChar('0' + digit); });
     }
 
-    // ---- ROW 3: [ +/- ] [ 0 ] [ . ] ----
-    int16_t row3_Y = startY + 3 * (keyH + gap);
+    backspaceButton = ButtonWidget(key(3, 0), "<-");
+    signButton = ButtonWidget(key(3, 1), "+/-");
+    cancelButton = ButtonWidget(key(3, 2), tr(StringId::Modal_Cancel));
+    dotButton = ButtonWidget(key(0, 3), ".");
+    digitButtons[9] = ButtonWidget(key(1, 3), "0");
+    submitButton = ButtonWidget(key(2, 3, 2), tr(StringId::Modal_Ok));
+    submitButton.setSelected(true);
 
-    signButton = ButtonWidget(Rect{col0_X, row3_Y, keyW, keyH}, "+/-");
-    
-    digitButtons[9] = ButtonWidget(Rect{col1_X, row3_Y, keyW, keyH}, "0");
-    
-    dotButton = ButtonWidget(Rect{col2_X, row3_Y, keyW, keyH}, ".");
-
-    // ---- ROW 4: [ Cancel ] [ <- ] [ OK ] ----
-    int16_t row4_Y = startY + 4 * (keyH + gap);
-
-    cancelButton    = ButtonWidget(Rect{col0_X, row4_Y, keyW, keyH}, tr(StringId::Modal_Cancel));
-    backspaceButton = ButtonWidget(Rect{col1_X, row4_Y, keyW, keyH}, "<-");
-    submitButton    = ButtonWidget(Rect{col2_X, row4_Y, keyW, keyH}, tr(StringId::Modal_Ok));
-
-    // ---- ACTION CONFIGURATION (Logic intact) ----
     digitButtons[9].setOnPress([this]() { appendChar('0'); });
     dotButton.setOnPress([this]() { appendChar('.'); });
 
@@ -124,7 +107,7 @@ void NumericPadModalWidget::draw(DisplayManager& display)
 
     if (dirty)
     {
-        display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Border);
+        display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Background);
         dirty = false;
 
         panel.invalidate();

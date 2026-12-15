@@ -27,7 +27,7 @@ public:
     void setProjectBounds(float minX, float minY, float maxX, float maxY);
     void clearPath();
     void addPoint(float x, float y);
-    void setCursor(float x, float y);
+    void setCursor(bool visible, float x, float y);
 
     void setProgress(float percent); 
     void setDisabledMessage(bool show);
@@ -53,6 +53,7 @@ private:
 
     float cursorX = 0;
     float cursorY = 0;
+    bool cursorVisible = false;
 
     static constexpr int16_t PADDING = 4;
 

@@ -60,8 +60,7 @@ void IconButtonWidget::draw(DisplayManager& display)
 
     if (showBackground)
     {
-        int16_t radius = min(bounds.width, bounds.height) / 2;
-        display.fillCircle(cx, cy, radius, backgroundColor);
+        display.fillRoundRect(bounds.x, bounds.y, bounds.width, bounds.height, 4, backgroundColor);
     }
     else
     {

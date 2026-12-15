@@ -1,16 +1,15 @@
 #include "screen_manager.h"
+#include "layout.h"
 
 ScreenManager::ScreenManager(
-    const Rect &sidebarBounds,
-    const SidebarItem *items,
+    const Rect &navigationBounds,
+    const NavigationItem *items,
     uint8_t itemCount,
     const Rect &headerBounds)
-    : sidebar(sidebarBounds, items, itemCount),
-      header(headerBounds),
-      sidebarBounds(sidebarBounds),
-      headerBounds(headerBounds)
+    : navigation(navigationBounds, items, itemCount),
+      header(headerBounds)
 {
-    sidebar.setOnSelect([this](uint8_t id)
+    navigation.setOnSelect([this](uint8_t id)
                         { setActiveScreen(id); });
 }
 
@@ -36,14 +35,12 @@ void ScreenManager::setActiveScreen(uint8_t id)
     if (display)
     {
         display->fillRect(
-            sidebarBounds.width,
-            headerBounds.height,
-            display->width() - sidebarBounds.width,
-            display->height() - headerBounds.height,
+            Layout::Content.x, Layout::Content.y,
+            Layout::Content.width, Layout::Content.height,
             Theme::Background);
     }
 
-    header.setTitle(screens[currentId].title);
+    header.setTitle(currentId == 0 ? String("CNC CONTROL") : screens[currentId].title);
     screens[currentId].screen->onEnter();
 }
 
@@ -52,7 +49,7 @@ void ScreenManager::draw(DisplayManager &displayRef)
     display = &displayRef;
 
     header.draw(displayRef);
-    sidebar.draw(displayRef);
+    navigation.draw(displayRef);
 
     if (screens[currentId].screen)
         screens[currentId].screen->draw(displayRef);
@@ -69,7 +66,7 @@ bool ScreenManager::handleTouch(const TouchEvent &event)
     if (header.handleTouch(event))
         return true;
         
-    if (sidebar.handleTouch(event))
+    if (navigation.handleTouch(event))
         return true;
 
     if (screens[currentId].screen)
@@ -83,18 +80,14 @@ void ScreenManager::setSdStatus(bool ready)
     header.setSdStatus(ready);
 }
 
-void ScreenManager::setUsbStatus(bool connected) { 
-    header.setUsbStatus(connected); 
-}
-
 void ScreenManager::setWifiStatus(bool connected)
 {
     header.setWifiStatus(connected);
 }
 
-void ScreenManager::setMachineStatus(bool connected) 
+void ScreenManager::setMachineStatus(bool connected, GrblState state)
 { 
-    header.setMachineStatus(connected); 
+    header.setMachineStatus(connected, state);
 }
 void ScreenManager::showInitialScreen(uint8_t id)
 {
@@ -108,13 +101,13 @@ void ScreenManager::showInitialScreen(uint8_t id)
 
 void ScreenManager::switchToScreen(uint8_t id)
 {
-    sidebar.setSelectedIndex(id);
+    navigation.setSelectedIndex(id);
     setActiveScreen(id);
 }
 
 void ScreenManager::invalidateAll()
 {
-    sidebar.invalidate();
+    navigation.invalidate();
     header.invalidate();
 
     if (screens[currentId].screen)

@@ -1,8 +1,10 @@
 #include "toggle_widget.h"
 
-void drawToggleVisual(DisplayManager& display, const Rect& bounds, bool state)
+namespace
 {
-    uint16_t trackColor = state ? Theme::Progress : Theme::SidebarBackground;
+void drawSwitch(DisplayManager& display, const Rect& bounds, bool state, bool enabled)
+{
+    uint16_t trackColor = state ? Theme::Success : Theme::Border;
     int16_t radius = bounds.height / 2;
 
     display.fillRoundRect(bounds.x, bounds.y, bounds.width, bounds.height, radius, trackColor);
@@ -11,7 +13,14 @@ void drawToggleVisual(DisplayManager& display, const Rect& bounds, bool state)
     int16_t knobX = state ? (bounds.x + bounds.width - knobDiameter - 2) : (bounds.x + 2);
     int16_t knobY = bounds.y + 2;
 
-    display.fillCircle(knobX + knobDiameter / 2, knobY + knobDiameter / 2, knobDiameter / 2, Theme::Text);
+    display.fillCircle(knobX + knobDiameter / 2, knobY + knobDiameter / 2, knobDiameter / 2,
+                       enabled ? Theme::Text : Theme::TextSecondary);
+}
+}
+
+void drawToggleVisual(DisplayManager& display, const Rect& bounds, bool state)
+{
+    drawSwitch(display, bounds, state, true);
 }
 
 ToggleWidget::ToggleWidget(const Rect& bounds, bool initialState)
@@ -56,20 +65,9 @@ void ToggleWidget::draw(DisplayManager& display)
     if (!dirty)
         return;
 
-    bool visualState = enabled && state;
-    uint16_t trackColor = enabled
-        ? (visualState ? Theme::Progress : Theme::SidebarBackground)
-        : Theme::Border;
-
-    int16_t radius = bounds.height / 2;
-    display.fillRoundRect(bounds.x, bounds.y, bounds.width, bounds.height, radius, trackColor);
-
-    int16_t knobDiameter = bounds.height - 4;
-    int16_t knobX = visualState ? (bounds.x + bounds.width - knobDiameter - 2) : (bounds.x + 2);
-    int16_t knobY = bounds.y + 2;
-
-    uint16_t knobColor = enabled ? Theme::Text : Theme::TextSecondary;
-    display.fillCircle(knobX + knobDiameter / 2, knobY + knobDiameter / 2, knobDiameter / 2, knobColor);
+    const int16_t height = min(bounds.height, (int16_t)28);
+    const int16_t y = bounds.y + (bounds.height - height) / 2;
+    drawSwitch(display, {bounds.x, y, bounds.width, height}, enabled && state, enabled);
 
     dirty = false;
 }

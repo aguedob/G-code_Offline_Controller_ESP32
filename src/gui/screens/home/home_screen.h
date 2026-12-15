@@ -1,23 +1,14 @@
 #pragma once
-#include <SD.h>
 #include <functional>
-#include "../../../storage/istorage_driver.h"
-#include "../../../../include/config.h"
-#include "../../../machine/grbl_controller.h"
 #include "../../../gcode/gcode_job_runner.h"
-#include "../../../gcode/gcode_parser.h"
 #include "../../../gcode/gcode_file_analyzer.h"
 #include "../../core/screen.h"
-#include "../../theme.h"
-#include "../../icons.h"
-
-#include "../../widgets/panel/panel_widget.h"
-#include "../../widgets/label/label_widget.h"
-#include "../../widgets/progress_bar/progress_bar_widget.h"
-#include "../../widgets/icon_button/icon_button_widget.h"
-#include "../../widgets/icon/icon_widget.h"
+#include "../../widgets/button/button_widget.h"
 #include "../../widgets/gcode_preview/gcode_preview_widget.h"
-#include "../../../machine/grbl_controller.h"
+#include "../../widgets/label/label_widget.h"
+#include "../../widgets/panel/panel_widget.h"
+#include "../../widgets/position/position_widget.h"
+#include "../../widgets/progress_bar/progress_bar_widget.h"
 
 class HomeScreen : public IScreen
 {
@@ -39,40 +30,41 @@ public:
     uint32_t getTotalLines() const;
     bool hasValidProjectBounds() const;
 
-    void updateMachineState(JobState jobState, const GrblStatus &status, uint32_t currentLine, uint32_t totalLinesParam, unsigned long elapsedSeconds, size_t filePosition, size_t fileSize);
+    void updateMachineState(JobState jobState, const GrblStatus& status, uint32_t currentLine,
+                            uint32_t totalLinesParam, unsigned long elapsedSeconds,
+                            size_t filePosition, size_t fileSize, bool framing);
+    void draw(DisplayManager& display) override;
+    void onExit() override;
 
     const GCodePoint* getPreviewPoints() const { return gcodePreview.getPoints(); }
     uint16_t getPreviewPointCount() const { return gcodePreview.getPointCount(); }
 private:
     GrblController& grbl;
-    // Header
-    LabelWidget statusBadge;
-
-    // Panel "In Progress Job"
     PanelWidget jobPanel;
     LabelWidget jobCaption;
     LabelWidget jobFilename;
-    ProgressBarWidget jobProgress;
-    LabelWidget jobProgressText;
-    LabelWidget jobProgressPercentage;
-
-    // Panel XYZ
-    PanelWidget xyzPanel;
-    LabelWidget labelX, valueX;
-    LabelWidget labelY, valueY;
-    LabelWidget labelZ, valueZ;
-    LabelWidget labelS, valueS;
-    LabelWidget elapsedTimeLabel;
-    // Power
-    LabelWidget powerLabel;
-    ProgressBarWidget powerBar;
-
-    // Controles
-    IconButtonWidget playPauseButton;
-    IconButtonWidget stopButton;
-    IconButtonWidget framingButton;
-
     GCodePreviewWidget gcodePreview;
+    ProgressBarWidget jobProgress;
+    LabelWidget jobProgressPercentage;
+    LabelWidget elapsedTimeLabel;
+
+    PositionWidget position;
+    ButtonWidget overridesButton;
+    ButtonWidget playPauseButton;
+    ButtonWidget stopButton;
+    ButtonWidget framingButton;
+
+    ButtonWidget backButton;
+    LabelWidget feedLabel;
+    ButtonWidget feedDown, feedReset, feedUp;
+    LabelWidget spindleLabel;
+    ButtonWidget spindleDown, spindleReset, spindleUp;
+
+    std::vector<Widget*> jobWidgets;
+    std::vector<Widget*> overrideWidgets;
+    bool clearContent = false;
+
+    void showOverrides(bool show);
 
     uint32_t totalLines = 0;
     uint32_t currentLine = 0;

@@ -1,29 +1,27 @@
 #include "App.h"
+#include <ArduinoOTA.h>
+#include "../gui/core/layout.h"
 
-static constexpr uint8_t SIDEBAR_WIDTH = 60;
-static constexpr int16_t HEADER_HEIGHT = 30;
-static constexpr int16_t SCREEN_HEIGHT = 240;
+static NavigationItem navigationItems[5];
 
-static SidebarItem sidebarItemsBuffer[5];
-
-static const SidebarItem *buildSidebarItems()
+static const NavigationItem *buildNavigationItems()
 {
-    sidebarItemsBuffer[0] = {IconId::Home, tr(StringId::Sidebar_Home)};
-    sidebarItemsBuffer[1] = {IconId::Files, tr(StringId::Sidebar_Files)};
-    sidebarItemsBuffer[2] = {IconId::Prepare, tr(StringId::Sidebar_Jog)};
-    sidebarItemsBuffer[3] = {IconId::Tools, tr(StringId::Sidebar_Tools)};
-    sidebarItemsBuffer[4] = {IconId::Settings, tr(StringId::Sidebar_Settings)};
+    navigationItems[0] = {IconId::Home, tr(StringId::Sidebar_Home)};
+    navigationItems[1] = {IconId::Files, tr(StringId::Sidebar_Files)};
+    navigationItems[2] = {IconId::Prepare, tr(StringId::Sidebar_Jog)};
+    navigationItems[3] = {IconId::Tools, tr(StringId::Sidebar_Tools)};
+    navigationItems[4] = {IconId::Settings, tr(StringId::Sidebar_Settings)};
 
-    return sidebarItemsBuffer;
+    return navigationItems;
 }
 App::App()
     : display(displayDriver),
       touch(displayDriver),
       screenManager(
-          Rect{0, 0, SIDEBAR_WIDTH, SCREEN_HEIGHT},
-          buildSidebarItems(),
+          Layout::Navigation,
+          buildNavigationItems(),
           5,
-          Rect{SIDEBAR_WIDTH, 0, 320 - SIDEBAR_WIDTH, HEADER_HEIGHT}),
+          Layout::Header),
       confirmModal(Rect{0, 0, 320, 240}),
       loadingModal(Rect{0, 0, 320, 240}),
       infoModal(Rect{0, 0, 320, 240}),
@@ -61,6 +59,12 @@ void App::begin()
     screenManager.registerScreen(4, &settingsScreen, tr(StringId::Sidebar_Settings));
 
     wifiManager.begin();
+    if (appSettings.isOtaEnabled() && WiFi.getMode() != WIFI_OFF)
+    {
+        ArduinoOTA.setHostname("cnc-controller");
+        ArduinoOTA.begin();
+        otaStarted = true;
+    }
     jobRecovery.begin();
     webServer.begin();
     
@@ -76,48 +80,58 @@ void App::begin()
         confirmModal.show(display, message);
     }
 
-    homeScreen.setOnPlayPause([this]()
-                              {
-                                  JobState state = jobRunner.getState();
-
-                                  if (state == JobState::Running)
-                                  {
-                                      jobRunner.pause();
-                                  }
-                                  else if (state == JobState::Paused)
-                                  {
-                                      jobRunner.resume();
-                                  }
-                                  else
-                                  {
-                                      jobRunner.start();
-                                      if (appSettings.isJobRecoveryEnabled())
-                                          jobRecovery.startJob(pendingFilePath, homeScreen.getTotalLines());
-                                  } });
-    homeScreen.setOnStop([this]()
-                         {
-        jobRunner.stop();
-        jobRecovery.clear(); });
-
-    homeScreen.setOnFraming([this](){
-        if (!homeScreen.hasValidProjectBounds())
-        {
-            infoModal.show(display, tr(StringId::Modal_Framing_Error));
+    homeScreen.setOnPlayPause([this]() {
+        if (grblController.getConnectionState() != GrblConnectionState::Connected || framingRunner.isRunning())
             return;
-        }
-        float powerTool = 0.0f;
-        if (toolsScreen.getToolManager().getActiveIndex() >= 0)
+
+        const auto job = jobRunner.getState();
+        const auto status = grblController.getStatus();
+        if (status.state == GrblState::Hold && status.holdComplete)
         {
-            ToolProfile tool = toolsScreen.getToolManager().getActiveTool();
-            powerTool = tool.defaultPower;
+            if (job == JobState::Paused)
+                jobRunner.resume();
+            else if (job == JobState::Running)
+                grblController.cycleStart();
         }
+        else if (job == JobState::Running && (status.state == GrblState::Run || status.state == GrblState::Idle))
+        {
+            jobRunner.pause();
+        }
+        else if ((job == JobState::Loaded || job == JobState::Completed) && status.state == GrblState::Idle)
+        {
+            jobRunner.start();
+            if (jobRunner.getState() == JobState::Running && appSettings.isJobRecoveryEnabled())
+                jobRecovery.startJob(pendingFilePath, homeScreen.getTotalLines());
+        }
+    });
+    homeScreen.setOnStop([this]() {
+        if (framingRunner.isRunning())
+            framingRunner.stop();
+        else
+        {
+            jobRunner.stop();
+            jobRecovery.clear();
+        }
+    });
+
+    homeScreen.setOnFraming([this]() {
+        const auto job = jobRunner.getState();
+        if (grblController.getConnectionState() != GrblConnectionState::Connected ||
+            grblController.getStatus().state != GrblState::Idle || framingRunner.isRunning() ||
+            (job != JobState::Loaded && job != JobState::Completed) ||
+            !homeScreen.hasValidProjectBounds())
+            return;
+
         framingRunner.start(
             homeScreen.getProjectMinX(), homeScreen.getProjectMinY(),
             homeScreen.getProjectMaxX(), homeScreen.getProjectMaxY(),
-            appSettings.getFramingFeedRate(), powerTool); });
+            appSettings.getFramingFeedRate());
+    });
 
     filesScreen.setOnFileSelected([this](const String &path)
                                   {
+        if (hasActiveMotion())
+            return;
         pendingFilePath = path;
         pendingSource = filesScreen.getCurrentSource();
         confirmTarget = ConfirmModalTarget::LoadFile;
@@ -141,6 +155,11 @@ void App::begin()
     confirmModal.setOnConfirm([this](){
         if (confirmTarget == ConfirmModalTarget::LoadFile)
         {
+            if (hasActiveMotion())
+            {
+                redrawAllIncludingModals();
+                return;
+            }
             loadingModal.show(tr(StringId::App_Loading_File));
             loadingModal.draw(display);
 
@@ -245,6 +264,8 @@ void App::begin()
 
     webServer.setOnFileSelected([this](StorageSource source, const String &path)
                                 {
+        if (hasActiveMotion())
+            return;
         pendingFilePath = path;
         pendingSource = source; 
         confirmTarget = ConfirmModalTarget::LoadFile;
@@ -257,7 +278,6 @@ void App::begin()
     screenManager.showInitialScreen(0);
     screenManager.setSdStatus(storageManager.isSdAvailable());
     screenManager.setWifiStatus(wifiManager.getMode() == WifiMode::Connected);
-    screenManager.setUsbStatus(storageManager.isUsbAvailable());
     buzzer.begin();
     buzzer.setEnabled(appSettings.isBuzzerEnabled());
     backlight.fadeTo(100, 2000);
@@ -299,6 +319,7 @@ void App::begin()
 
 void App::update()
 {
+    updateOta();
     TouchEvent event = touch.poll();
     backlight.update();
     screenSleep.update();
@@ -315,7 +336,8 @@ void App::update()
     wifiManager.update();
 
     screenManager.setWifiStatus(wifiManager.getMode() == WifiMode::Connected);
-    screenManager.setMachineStatus(grblController.getConnectionState() == GrblConnectionState::Connected);
+    screenManager.setMachineStatus(grblController.getConnectionState() == GrblConnectionState::Connected,
+                                   grblController.getStatus().state);
     if (grblController.getConnectionState() != GrblConnectionState::Connected)
     {
         laserModeSynced = false; // If disconnected, we re-synchronize upon reconnection.
@@ -336,17 +358,19 @@ void App::update()
         lastSdState = currentSdState;
     }
 
-    screenManager.setUsbStatus(currentUsbState);
     screenManager.setSdStatus(currentSdState);
     
+    const auto jobState = jobRunner.getState();
+    jogScreen.setMotionBusy(hasActiveMotion());
     homeScreen.updateMachineState(
-        jobRunner.getState(),
+        jobState,
         grblController.getStatus(),
         jobRunner.getCurrentLine(),
         jobRunner.getTotalLines(),
         jobRunner.getElapsedSeconds(),
         jobRunner.getFilePosition(),
-        jobRunner.getFileSize()
+        jobRunner.getFileSize(),
+        framingRunner.isRunning()
     );
 
     if (jobRunner.getState() == JobState::Running && appSettings.isJobRecoveryEnabled())
@@ -477,6 +501,26 @@ void App::update()
     }
 }
 
+void App::updateOta()
+{
+    const bool enabled = appSettings.isOtaEnabled();
+    if (enabled && !otaStarted && WiFi.getMode() != WIFI_OFF)
+    {
+        ArduinoOTA.setHostname("cnc-controller");
+        ArduinoOTA.begin();
+        otaStarted = true;
+    }
+    else if (!enabled && otaStarted)
+    {
+        ArduinoOTA.end();
+        otaStarted = false;
+    }
+
+    const wifi_mode_t wifiMode = WiFi.getMode();
+    if (otaStarted && (WiFi.status() == WL_CONNECTED || wifiMode == WIFI_AP || wifiMode == WIFI_AP_STA))
+        ArduinoOTA.handle();
+}
+
 void App::gcodeTaskWrapper(void *pvParameters)
 {
     App *app = static_cast<App *>(pvParameters);
@@ -493,6 +537,12 @@ void App::updateGCodeEngine()
     // CNC priority process (Core 0)
     jobRunner.update();
     framingRunner.update();
+}
+
+bool App::hasActiveMotion() const
+{
+    const auto job = jobRunner.getState();
+    return framingRunner.isRunning() || job == JobState::Running || job == JobState::Paused;
 }
 
 void App::redrawAllIncludingModals()

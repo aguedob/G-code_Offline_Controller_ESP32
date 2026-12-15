@@ -1,37 +1,34 @@
 #include "tools_screen.h"
+#include "../../core/layout.h"
 #include "../../../i18n/translations.h"
 #include "../../icons.h"
-static constexpr int16_t CONTENT_X = 60;
-static constexpr int16_t CONTENT_Y = 34;
-static constexpr int16_t CONTENT_WIDTH = 260;
-static constexpr int16_t CONTENT_HEIGHT = 206;
 
 ToolsScreen::ToolsScreen(GrblController& grblController)
     : grbl(grblController),
 
-      listScrollPanel(Rect{CONTENT_X + 8, CONTENT_Y + 8, 244, 198}),
-      addButton(Rect{0, 0, 244, 32}, tr(StringId::Tool_New)),
-      detailScrollPanel(Rect{CONTENT_X + 8, CONTENT_Y + 36, 244, 170}),
+      listScrollPanel(Rect{8, 38, 304, 152}),
+      addButton(Rect{0, 0, 296, 44}, tr(StringId::Tool_New)),
+      detailScrollPanel(Rect{8, 78, 304, 112}),
       backButton(
-          Rect{CONTENT_X + 8, CONTENT_Y + 4, 28, 24},
+          Rect{8, 36, 44, 38},
           Icons::Back, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT,
           Theme::Background, Theme::Text, false),
-      nameLabel(Rect{CONTENT_X + 44, CONTENT_Y + 4, 180, 20}, "", Theme::Text, 2, Theme::Background, true),
+      nameLabel(Rect{58, 44, 246, 22}, "", Theme::Text, 2, Theme::Background, true),
 
-      diameterRow(Rect{0, 0, 244, 36}, tr(StringId::Tool_Diameter)),
-      nameRow(Rect{0, 0, 244, 36}, "Name"),
-      powerRow(Rect{0, 0, 244, 36}, tr(StringId::Tools_Power)),
+      diameterRow(Rect{0, 0, 296, 44}, tr(StringId::Tool_Diameter)),
+      nameRow(Rect{0, 0, 296, 44}, "Name"),
+      powerRow(Rect{0, 0, 296, 44}, tr(StringId::Tools_Power)),
 
       usageLabel(Rect{0, 0, 140, 14}, tr(StringId::Tool_Usage), Theme::TextSecondary, 1, Theme::Background, false),
       usageValueLabel(Rect{0, 0, 200, 18}, "00:00:00", Theme::Text, 2, Theme::Background, false),
 
-      spindleTypeButton(Rect{0, 0, 118, 28}, tr(StringId::Tools_Spindle)),
-      laserTypeButton(Rect{0, 0, 118, 28}, tr(StringId::Tools_Laser)),
+      spindleTypeButton(Rect{0, 0, 144, 44}, tr(StringId::Tools_Spindle)),
+      laserTypeButton(Rect{0, 0, 144, 44}, tr(StringId::Tools_Laser)),
 
-      directionButton(Rect{0, 0, 118, 32}, tr(StringId::Tools_CW)),
-      testToggle(Rect{0, 0, 48, 24}, false),
-      testLabelToggle(Rect{0, 0, 100, 24}, tr(StringId::Tools_OnOff), Theme::Text, 1, Theme::Background, false),
-      deleteButton(Rect{0, 0, 244, 28}, tr(StringId::Tool_Delete)),
+      directionButton(Rect{0, 0, 144, 44}, tr(StringId::Tools_CW)),
+      testToggle(Rect{0, 0, 56, 44}, false),
+      testLabelToggle(Rect{0, 0, 75, 44}, tr(StringId::Tools_OnOff), Theme::Text, 1, Theme::Background, false),
+      deleteButton(Rect{0, 0, 296, 44}, tr(StringId::Tool_Delete)),
 
       nameKeyboard(Rect{0, 0, 320, 240}),
       numericPad(Rect{0, 0, 320, 240})
@@ -136,16 +133,16 @@ ToolsScreen::ToolsScreen(GrblController& grblController)
     });
     
     detailScrollPanel.addChild(&nameRow, 0, 0);
-    detailScrollPanel.addChild(&diameterRow, 0, 38);
-    detailScrollPanel.addChild(&powerRow, 0, 76);
-    detailScrollPanel.addChild(&usageLabel, 8, 122);
-    detailScrollPanel.addChild(&usageValueLabel, 8, 136);
-    detailScrollPanel.addChild(&spindleTypeButton, 0, 168);
-    detailScrollPanel.addChild(&laserTypeButton, 126, 168);
-    detailScrollPanel.addChild(&directionButton, 0, 202);
-    detailScrollPanel.addChild(&testToggle, 126, 202);
-    detailScrollPanel.addChild(&testLabelToggle, 180, 202);
-    detailScrollPanel.addChild(&deleteButton, 0, 244);
+    detailScrollPanel.addChild(&diameterRow, 0, 48);
+    detailScrollPanel.addChild(&powerRow, 0, 96);
+    detailScrollPanel.addChild(&usageLabel, 8, 149);
+    detailScrollPanel.addChild(&usageValueLabel, 8, 165);
+    detailScrollPanel.addChild(&spindleTypeButton, 0, 192);
+    detailScrollPanel.addChild(&laserTypeButton, 152, 192);
+    detailScrollPanel.addChild(&directionButton, 0, 240);
+    detailScrollPanel.addChild(&testToggle, 152, 240);
+    detailScrollPanel.addChild(&testLabelToggle, 216, 240);
+    detailScrollPanel.addChild(&deleteButton, 0, 288);
 
     rebuildList();
 }
@@ -155,7 +152,7 @@ void ToolsScreen::rebuildList()
     const auto& profiles = toolManager.getProfiles();
     rowCount = min((uint8_t)profiles.size(), MAX_ROWS);
 
-    listScrollPanel = ScrollPanelWidget(Rect{CONTENT_X + 8, CONTENT_Y + 8, 244, 198});
+    listScrollPanel = ScrollPanelWidget(listScrollPanel.getBounds());
 
     int8_t activeIndex = toolManager.getActiveIndex();
 
@@ -164,13 +161,13 @@ void ToolsScreen::rebuildList()
         char buf[16];
         snprintf(buf, sizeof(buf), "%.1fmm", profiles[i].diameterMm);
 
-        profileRows[i] = MenuRowWidget(Rect{0, 0, 190, 36}, profiles[i].name);
+        profileRows[i] = MenuRowWidget(Rect{0, 0, 232, 44}, profiles[i].name);
         profileRows[i].setValue(String(buf));
 
         uint8_t idx = i;
         profileRows[i].setOnPress([this, idx]() { openDetail(idx); });
 
-        activeToggles[i] = ToggleWidget(Rect{0, 0, 44, 22}, i == activeIndex);
+        activeToggles[i] = ToggleWidget(Rect{0, 0, 54, 44}, i == activeIndex);
 
         activeToggles[i].setOnChange([this, idx](bool state) {
             if (state)
@@ -190,11 +187,11 @@ void ToolsScreen::rebuildList()
             }
         });
 
-        listScrollPanel.addChild(&profileRows[i], 0, i * 40);
-        listScrollPanel.addChild(&activeToggles[i], 200, i * 40 + 7);
+        listScrollPanel.addChild(&profileRows[i], 0, i * 48);
+        listScrollPanel.addChild(&activeToggles[i], 242, i * 48);
     }
 
-    listScrollPanel.addChild(&addButton, 0, rowCount * 40 + 6);
+    listScrollPanel.addChild(&addButton, 0, rowCount * 48);
 
     currentPage = ToolsPage::List;
     needsClear = true;
@@ -302,7 +299,8 @@ void ToolsScreen::draw(DisplayManager& display)
 {
     if (needsClear)
     {
-        display.fillRect(CONTENT_X, CONTENT_Y, CONTENT_WIDTH, CONTENT_HEIGHT, Theme::Background);
+        display.fillRect(Layout::Content.x, Layout::Content.y, Layout::Content.width,
+                         Layout::Content.height, Theme::Background);
         needsClear = false;
     }
 

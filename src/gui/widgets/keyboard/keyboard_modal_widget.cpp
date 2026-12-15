@@ -9,11 +9,11 @@ namespace
 
 KeyboardModalWidget::KeyboardModalWidget(const Rect& screenBounds)
     : screenBounds(screenBounds),
-      panel(Rect{screenBounds.x, (int16_t)(screenBounds.y + 60), screenBounds.width, (int16_t)(screenBounds.height - 60)}, Theme::Panel, 0),
+      panel(Rect{screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height}, Theme::Panel, 0),
       
       // Proportional adjustment for the upper displays of the modal
-      titleLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 64), (int16_t)(screenBounds.width - 16), 14}, "", Theme::TextSecondary, 1, Theme::Panel, false),
-      inputLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 80), (int16_t)(screenBounds.width - 16), 22}, "", Theme::Text, 2, Theme::Panel, true),
+      titleLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 4), (int16_t)(screenBounds.width - 16), 14}, "", Theme::TextSecondary, 1, Theme::Panel, false),
+      inputLabel(Rect{(int16_t)(screenBounds.x + 8), (int16_t)(screenBounds.y + 17), (int16_t)(screenBounds.width - 16), 22}, "", Theme::Text, 2, Theme::Panel, true),
       
 
       shiftButton(Rect{0, 0, 0, 0}, "^"),
@@ -37,10 +37,9 @@ void KeyboardModalWidget::buildLayout()
     int16_t totalGridW = maxKeys * keyW + (maxKeys - 1) * gap;
     int16_t paddingX = (screenBounds.width - totalGridW) / 2; //  centering of the keyboard block
 
-    // ---- VERTICAL GEOMETRY (Reduced to 24px high so that the 5 rows fit in 180px) ----
-    int16_t panelY = screenBounds.y + 60;
-    int16_t keyH = 24; 
-    int16_t startY = panelY + 46; // Starts just below the input label
+    // Use the full display to give the keyboard more vertical space.
+    int16_t keyH = 37;
+    int16_t startY = screenBounds.y + 40;
 
     keyCount = 0;
 
@@ -83,7 +82,7 @@ void KeyboardModalWidget::buildLayout()
     modeToggleButton = ButtonWidget(Rect{currentX, row3_Y, sideBtnW, keyH}, mode == KeyboardMode::Letters ? "?123" : "ABC");
     currentX += sideBtnW + gap;
 
-    spaceButton = ButtonWidget(Rect{currentX, row3_Y, spaceBtnW, keyH}, "          -------");
+    spaceButton = ButtonWidget(Rect{currentX, row3_Y, spaceBtnW, keyH}, "Space");
     currentX += spaceBtnW + gap;
 
     backspaceButton = ButtonWidget(Rect{currentX, row3_Y, sideBtnW, keyH}, "<-");
@@ -197,7 +196,7 @@ void KeyboardModalWidget::draw(DisplayManager& display)
 
     if (dirty)
     {
-        display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Border);
+        display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Background);
         dirty = false;
 
         panel.invalidate();

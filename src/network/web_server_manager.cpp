@@ -3,6 +3,20 @@
 #include "task_manager_page.h"
 #include <SPIFFS.h>
 #include <WiFi.h>
+#include <Update.h>
+
+static const char FIRMWARE_UPDATE_PAGE[] PROGMEM = R"rawliteral(
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firmware update</title><style>
+body{margin:0;background:#14171b;color:#f0f3f6;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;min-height:100vh}
+main{width:min(440px,calc(100% - 40px));background:#20242a;padding:24px;border:1px solid #343a42;border-radius:12px;box-sizing:border-box}
+h1{font-size:22px;margin:0 0 8px}p{color:#aab2bd;line-height:1.45}input,button{width:100%;min-height:48px;margin-top:12px;box-sizing:border-box;font:inherit;border-radius:6px}
+input{padding:10px;background:#14171b;color:#f0f3f6;border:1px solid #454d57}button{border:0;background:#18785c;color:white;font-weight:700}button:disabled{opacity:.55}
+#result{min-height:24px;margin-top:16px;color:#65d69a}a{color:#65d69a}
+</style><main><h1>Firmware update</h1><p>Select a compiled ESP32 firmware <code>.bin</code>. The controller will restart when the upload finishes.</p>
+<form id="form"><input id="firmware" type="file" accept=".bin,application/octet-stream" required><button id="submit">Upload firmware</button></form><div id="result"></div><p><a href="/">Back to CNC control</a></p></main>
+<script>document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const f=document.getElementById('firmware').files[0],b=document.getElementById('submit'),r=document.getElementById('result');if(!f)return;b.disabled=true;r.textContent='Uploading…';const d=new FormData();d.append('firmware',f,f.name);try{const x=await fetch('/api/firmware', {method:'POST',body:d});r.textContent=await x.text();if(!x.ok)b.disabled=false;}catch(_){r.textContent='Connection lost. The controller may be restarting.';}});</script></html>
+)rawliteral";
 
 WebServerManager::WebServerManager(
     GrblController& grblController,
@@ -36,6 +50,10 @@ void WebServerManager::begin()
 
     server.on("/", HTTP_GET, [this]() { handleRoot(); });
     server.on("/system", HTTP_GET, [this]() { handleSystemPage(); });
+    server.on("/update", HTTP_GET, [this]() { handleFirmwareUpdatePage(); });
+    server.on("/api/firmware", HTTP_POST,
+        [this]() { handleFirmwareUpdate(); },
+        [this]() { handleFirmwareUpdateData(); });
     server.on("/api/stats", HTTP_GET, [this]() { handleStats(); });
     server.on("/api/status", HTTP_GET, [this]() { handleStatus(); });
     server.on("/api/files", HTTP_GET, [this]() { handleFiles(); });
@@ -66,6 +84,85 @@ void WebServerManager::begin()
 void WebServerManager::update()
 {
     server.handleClient();
+    if (firmwareUpdateRestartPending)
+    {
+        firmwareUpdateRestartPending = false;
+        delay(250);
+        ESP.restart();
+    }
+}
+
+void WebServerManager::handleFirmwareUpdatePage()
+{
+    if (!appSettings.isOtaEnabled())
+    {
+        server.send(403, "text/plain", "Firmware update is disabled. Enable OTA in Settings > Wi-Fi.");
+        return;
+    }
+    server.send_P(200, "text/html", FIRMWARE_UPDATE_PAGE);
+}
+
+void WebServerManager::handleFirmwareUpdateData()
+{
+    HTTPUpload& upload = server.upload();
+    if (upload.status == UPLOAD_FILE_START)
+    {
+        firmwareUpdateSucceeded = false;
+        firmwareUpdateStarted = false;
+        if (!appSettings.isOtaEnabled())
+            return;
+        const String filename = upload.filename;
+        if (!filename.endsWith(".bin"))
+            return;
+        firmwareUpdateStarted = Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH);
+        if (!firmwareUpdateStarted)
+        {
+            Update.printError(Serial);
+            return;
+        }
+    }
+    else if (upload.status == UPLOAD_FILE_WRITE)
+    {
+        if (firmwareUpdateStarted && appSettings.isOtaEnabled() &&
+            Update.write(upload.buf, upload.currentSize) != upload.currentSize)
+            Update.printError(Serial);
+    }
+    else if (upload.status == UPLOAD_FILE_END)
+    {
+        if (firmwareUpdateStarted)
+        {
+            if (appSettings.isOtaEnabled())
+                firmwareUpdateSucceeded = Update.end(true);
+            else
+                Update.abort();
+        }
+        firmwareUpdateStarted = false;
+        if (!firmwareUpdateSucceeded)
+            Update.printError(Serial);
+    }
+    else if (upload.status == UPLOAD_FILE_ABORTED)
+    {
+        if (firmwareUpdateStarted)
+            Update.abort();
+        firmwareUpdateStarted = false;
+        firmwareUpdateSucceeded = false;
+    }
+}
+
+void WebServerManager::handleFirmwareUpdate()
+{
+    if (!appSettings.isOtaEnabled())
+    {
+        server.send(403, "text/plain", "Firmware update is disabled. Enable OTA in Settings > Wi-Fi.");
+        return;
+    }
+    if (!firmwareUpdateSucceeded)
+    {
+        server.send(500, "text/plain", "Firmware update failed. Check that the selected .bin matches this device.");
+        return;
+    }
+    server.send(200, "text/plain", "Update complete. Restarting controller…");
+    firmwareUpdateRestartPending = true;
 }
 
 void WebServerManager::handleRoot()
@@ -441,6 +538,12 @@ void WebServerManager::handleSetZero()
 
 void WebServerManager::handleProbeZ()
 {
+    if (!grbl.canProbeZ() || framingRunner.isRunning() ||
+        jobRunner.getState() == JobState::Running || jobRunner.getState() == JobState::Paused)
+    {
+        server.send(409, "text/plain", "Z probe unavailable");
+        return;
+    }
     grbl.probeZ(15.0f, 100.0f);
     server.send(200, "text/plain", "ok");
 }

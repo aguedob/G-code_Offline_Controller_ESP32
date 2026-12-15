@@ -185,5 +185,19 @@ src/
 ## 💡 Motivation
 This project was built piece by piece, iterating over the real daily needs of working in a CNC workshop. It started as a basic UI to avoid bringing a laptop to the machine, and evolved to include industrial-grade features like power-loss job recovery (saving expensive materials and machining hours). It remains in active development.
 
+# Firmware updates
+
+Enable **Wireless firmware updates** in the device's **Settings → Wi-Fi** screen. While the controller is connected to Wi-Fi (including its access point), upload a compiled ESP32 `.bin` from `http://<controller-ip>/update`; the page is also linked from the web control sidebar. The controller restarts after a successful update.
+
+The OTA partition layout must be installed once over USB serial before OTA can be used. To provision/update the partition table, upload the normal `e32r28t` environment over serial (for example `pio run -e e32r28t -t upload --upload-port /dev/cu.usbserial-XXXX`). This is necessary because the previous single-slot layout cannot be migrated safely over OTA.
+
+To build and upload over Arduino OTA from a computer with PlatformIO Core installed:
+
+```sh
+./scripts/upload_firmware.sh cnc-controller.local
+```
+
+Pass the controller's IP address instead if mDNS does not resolve, for example `./scripts/upload_firmware.sh 192.168.4.1`. OTA must be enabled in Settings before either upload method can connect.
+
 ## 📄 License
 This project is distributed under the Apache 2.0 license. See the [LICENSE](LICENSE) file for more details.

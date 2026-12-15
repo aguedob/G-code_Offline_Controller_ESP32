@@ -15,18 +15,18 @@ enum class IconId
     Settings
 };
 
-struct SidebarItem
+struct NavigationItem
 {
     IconId icon;
     const char* label;
 };
 
-class SidebarWidget : public Widget
+class NavigationBar : public Widget
 {
 public:
     using SelectCallback = std::function<void(uint8_t)>;
 
-    SidebarWidget(const Rect& bounds, const SidebarItem* items, uint8_t count);
+    NavigationBar(const Rect& bounds, const NavigationItem* items, uint8_t count);
 
     void draw(DisplayManager& display) override;
 
@@ -39,13 +39,13 @@ public:
     void setOnSelect(SelectCallback callback);
 
 private:
-    const SidebarItem* items;
+    const NavigationItem* items;
     uint8_t count;
     uint8_t selectedIndex = 0;
 
     SelectCallback onSelect;
 
-    int16_t itemHeight() const;
+    int16_t itemWidth() const;
 
     void drawIcon(DisplayManager& display, IconId icon, int16_t cx, int16_t cy, uint16_t color) const;
 };

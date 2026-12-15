@@ -27,6 +27,7 @@ void FileListWidget::clear()
 {
     entryCount = 0;
     scrollOffset = 0;
+    maxScrollOffset = 0;
     inertiaActive = false;
     invalidate();
 }
@@ -58,8 +59,7 @@ bool FileListWidget::handleTouch(const TouchEvent &event)
         velocity = 0;
         lastTouchY = event.point.y;
         totalDragDistance = 0;
-        pressStartTime = millis();
-        lastMoveTime = pressStartTime;
+        lastMoveTime = millis();
         return true;
 
     case TouchType::Move:
@@ -93,7 +93,7 @@ bool FileListWidget::handleTouch(const TouchEvent &event)
         dragging = false;
 
         bool wasTap = totalDragDistance < TAP_THRESHOLD &&
-                      (millis() - pressStartTime) > MIN_TAP_DURATION_MS;
+                      bounds.contains(event.point.x, event.point.y);
 
         if (wasTap)
         {

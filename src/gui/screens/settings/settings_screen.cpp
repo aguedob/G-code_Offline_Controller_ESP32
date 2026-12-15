@@ -1,85 +1,84 @@
 #include "settings_screen.h"
+#include "../../core/layout.h"
 #include "../../../i18n/translations.h"
 
-static constexpr int16_t CONTENT_X = 60;
-static constexpr int16_t CONTENT_Y = 34;
-static constexpr int16_t CONTENT_WIDTH = 260;
-static constexpr int16_t CONTENT_HEIGHT = 206;
 
 static const char *LANGUAGE_OPTIONS[] = {"Espanol", "English", "Italiano", "Deutsch"};
 static constexpr uint8_t LANGUAGE_COUNT = sizeof(LANGUAGE_OPTIONS) / sizeof(LANGUAGE_OPTIONS[0]);
 
 SettingsScreen::SettingsScreen(WifiManager &wifiManager, GrblController &grblController, AppSettingsManager &appSettingsManager, StorageManager &storageManager)
     : // Menu principal
-      aboutRow(Rect{CONTENT_X + 8, CONTENT_Y + 8, 244, 40}, tr(StringId::Settings_About)),
-      wifiRow(Rect{CONTENT_X + 8, CONTENT_Y + 52, 244, 40}, tr(StringId::Settings_Wifi)),
-      machineRow(Rect{CONTENT_X + 8, CONTENT_Y + 96, 244, 40}, tr(StringId::Settings_Machine)),
-      controlRow(Rect{CONTENT_X + 8, CONTENT_Y + 140, 244, 40}, tr(StringId::Settings_Control)),
+      aboutRow(Rect{8, 39, 148, 70}, tr(StringId::Settings_About)),
+      wifiRow(Rect{164, 39, 148, 70}, tr(StringId::Settings_Wifi)),
+      machineRow(Rect{8, 117, 148, 70}, tr(StringId::Settings_Machine)),
+      controlRow(Rect{164, 117, 148, 70}, tr(StringId::Settings_Control)),
 
       // Acerca del dispositivo
       aboutBackButton(
-          Rect{CONTENT_X + 8, CONTENT_Y + 4, 28, 24},
+          Rect{8, 36, 44, 38},
           Icons::Back, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT,
           Theme::Background, Theme::Text, false),
-      aboutTitleLabel(Rect{CONTENT_X + 44, CONTENT_Y + 4, 150, 20}, tr(StringId::Settings_About), Theme::Text, 2, Theme::Background, false),
-      aboutScrollPanel(Rect{CONTENT_X + 8, CONTENT_Y + 40, 244, 160}),
+      aboutTitleLabel(Rect{58, 44, 246, 22}, tr(StringId::Settings_About), Theme::Text, 2, Theme::Background, false),
+      aboutScrollPanel(Rect{8, 78, 304, 112}),
       aboutContent(grblController, wifiManager, storageManager),
 
       // Wi-Fi
       wifiBackButton(
-          Rect{CONTENT_X + 8, CONTENT_Y + 4, 28, 24},
+          Rect{8, 36, 44, 38},
           Icons::Back, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT,
           Theme::Background, Theme::Text, false),
-      wifiTitleLabel(Rect{CONTENT_X + 44, CONTENT_Y + 4, 100, 20}, tr(StringId::Settings_Wifi), Theme::Text, 2, Theme::Background, false),
-      wifiStatusLabel(Rect{CONTENT_X + 16, CONTENT_Y + 30, 320, 18}, tr(StringId::Settings_NotConnected), Theme::TextSecondary, 2, Theme::Background, false),
-      wifiScanButton(Rect{CONTENT_X + 150, CONTENT_Y, 100, 32}, tr(StringId::Settings_ScanNetworks)),
-      forgetNetworkButton(Rect{CONTENT_X + 150, CONTENT_Y, 100, 32}, tr(StringId::Settings_ForgetNetwork)),
+      wifiTitleLabel(Rect{58, 44, 106, 22}, tr(StringId::Settings_Wifi), Theme::Text, 2, Theme::Background, false),
+      wifiStatusLabel(Rect{8, 78, 304, 18}, tr(StringId::Settings_NotConnected), Theme::TextSecondary, 2, Theme::Background, false),
+      otaLabel(Rect{8, 98, 232, 36}, "Wireless firmware updates", Theme::Text, 2, Theme::Background, false),
+      otaToggle(Rect{248, 98, 56, 36}, false),
+      wifiScanButton(Rect{176, 36, 136, 38}, tr(StringId::Settings_ScanNetworks)),
+      forgetNetworkButton(Rect{176, 36, 136, 38}, tr(StringId::Settings_ForgetNetwork)),
 
       // Machine
       machineBackButton(
-          Rect{CONTENT_X + 8, CONTENT_Y + 4, 28, 24},
+          Rect{8, 36, 44, 38},
           Icons::Back, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT,
           Theme::Background, Theme::Text, false),
-      machineTitleLabel(Rect{CONTENT_X + 44, CONTENT_Y + 4, 150, 20}, tr(StringId::Settings_Machine), Theme::Text, 2, Theme::Background, false),
+      machineTitleLabel(Rect{58, 44, 246, 22}, tr(StringId::Settings_Machine), Theme::Text, 2, Theme::Background, false),
 
       // Control
       controlBackButton(
-          Rect{CONTENT_X + 8, CONTENT_Y + 4, 28, 24},
+          Rect{8, 36, 44, 38},
           Icons::Back, Icons::HEADER_WIDTH, Icons::HEADER_HEIGHT,
           Theme::Background, Theme::Text, false),
-      controlTitleLabel(Rect{CONTENT_X + 44, CONTENT_Y + 4, 150, 20}, tr(StringId::Settings_Control), Theme::Text, 2, Theme::Background, false),
-      jogFeedRow(Rect{CONTENT_X + 8, CONTENT_Y + 42, 244, 36}, tr(StringId::Settings_JogSpeed)),
-      framingFeedRow(Rect{CONTENT_X + 8, CONTENT_Y + 80, 244, 36}, tr(StringId::Settings_FramingSpeed)),
-      safeZRow(Rect{CONTENT_X + 8, CONTENT_Y + 118, 244, 36}, tr(StringId::Settings_SafeZ)),
-      previewLabel(Rect{CONTENT_X + 16, CONTENT_Y + 126, 150, 20}, tr(StringId::Settings_GcodePreview), Theme::Text, 2, Theme::Background, false),
-      previewToggle(Rect{CONTENT_X + 200, CONTENT_Y + 124, 48, 24}, true),
-      framingLabel(Rect{0, 0, 150, 20}, tr(StringId::Settings_Framing), Theme::Text, 2, Theme::Background, false),
-      framingToggle(Rect{0, 0, 48, 24}, true),
-      jobRecoveryLabel(Rect{0, 0, 150, 20}, tr(StringId::Settings_JobRecovery), Theme::Text, 2, Theme::Background, false),
-      jobRecoveryToggle(Rect{0, 0, 48, 24}, false),
-      languageRow(Rect{CONTENT_X + 8, CONTENT_Y + 158, 244, 36}, tr(StringId::Settings_Language)),
-      controlScrollPanel(Rect{CONTENT_X + 8, CONTENT_Y + 40, 244, 160}),
-      screenSleepLabel(Rect{0,0,150,20}, tr(StringId::Settings_ScreenSleep), Theme::Text, 2, Theme::Background, false),
-      screenSleepToggle(Rect{0,0,48,24}, false),
-      screenSleepMinutesRow(Rect{0,0,244,36}, tr(StringId::Settings_ScreenSleepMinutes)),
-      buzzerLabel(Rect{0,0,150,20}, tr(StringId::Settings_Buzzer), Theme::Text, 2, Theme::Background, false),
-      buzzerToggle(Rect{0,0,48,24}, true),
+      controlTitleLabel(Rect{58, 44, 246, 22}, tr(StringId::Settings_Control), Theme::Text, 2, Theme::Background, false),
+      jogFeedRow(Rect{0, 0, 296, 44}, tr(StringId::Settings_JogSpeed)),
+      framingFeedRow(Rect{0, 0, 296, 44}, tr(StringId::Settings_FramingSpeed)),
+      safeZRow(Rect{0, 0, 296, 44}, tr(StringId::Settings_SafeZ)),
+      previewLabel(Rect{0, 0, 232, 44}, tr(StringId::Settings_GcodePreview), Theme::Text, 2, Theme::Background, false),
+      previewToggle(Rect{0, 0, 56, 44}, true),
+      framingLabel(Rect{0, 0, 232, 44}, tr(StringId::Settings_Framing), Theme::Text, 2, Theme::Background, false),
+      framingToggle(Rect{0, 0, 56, 44}, true),
+      jobRecoveryLabel(Rect{0, 0, 232, 44}, tr(StringId::Settings_JobRecovery), Theme::Text, 2, Theme::Background, false),
+      jobRecoveryToggle(Rect{0, 0, 56, 44}, false),
+      languageRow(Rect{0, 0, 296, 44}, tr(StringId::Settings_Language)),
+      controlScrollPanel(Rect{8, 78, 304, 112}),
+      screenSleepLabel(Rect{0, 0, 232, 44}, tr(StringId::Settings_ScreenSleep), Theme::Text, 2, Theme::Background, false),
+      screenSleepToggle(Rect{0, 0, 56, 44}, false),
+      screenSleepMinutesRow(Rect{0, 0, 296, 44}, tr(StringId::Settings_ScreenSleepMinutes)),
+      buzzerLabel(Rect{0, 0, 232, 44}, tr(StringId::Settings_Buzzer), Theme::Text, 2, Theme::Background, false),
+      buzzerToggle(Rect{0, 0, 56, 44}, true),
 
       // Wifi manager
       wifi(wifiManager),
-      networkList(Rect{CONTENT_X + 8, CONTENT_Y + 80, 244, 120}, 34),
-      wifiDetailLabel(Rect{CONTENT_X + 16, CONTENT_Y + 58, 220, 16}, "", Theme::TextSecondary, 1, Theme::Background, true),
+      networkList(Rect{8, 152, 304, 44}, 44),
+      wifiDetailLabel(Rect{8, 134, 304, 16}, "", Theme::TextSecondary, 1, Theme::Background, true),
       passwordKeyboard(Rect{0, 0, 320, 240}),
 
       // Grbl
       grbl(grblController),
-      grblSettingsList(Rect{CONTENT_X + 8, CONTENT_Y + 44, 244, 156}, grbl, 40),
+      grblSettingsList(Rect{8, 78, 304, 112}, grbl, 44),
 
       // App settings
       appSettings(appSettingsManager),
 
       numericPad(Rect{0, 0, 320, 240}),
-      enumPicker(Rect{0, 0, 320, 260})
+      enumPicker(Rect{0, 0, 320, 240})
 {
     // MENU DIRECTIONS
     aboutRow.setOnPress([this]()
@@ -116,6 +115,9 @@ SettingsScreen::SettingsScreen(WifiManager &wifiManager, GrblController &grblCon
         wifiStatusLabel.setText(tr(StringId::Settings_AccessPointMode));
         wifiDetailLabel.setText("");
         networkList.clear(); });
+
+    otaToggle.setState(appSettings.isOtaEnabled());
+    otaToggle.setOnChange([this](bool enabled) { appSettings.setOtaEnabled(enabled); });
 
     networkList.setOnSelect([this](const WifiNetworkEntry &entry)
                             {
@@ -188,20 +190,7 @@ SettingsScreen::SettingsScreen(WifiManager &wifiManager, GrblController &grblCon
                               { appSettings.setGcodePreviewEnabled(state); });
 
     framingToggle.setState(appSettings.isFramingEnabled());
-    framingToggle.setOnChange([this](bool state){
-        appSettings.setFramingEnabled(state);
-
-        if (!state)
-        {
-            appSettings.setGcodePreviewEnabled(false);
-            previewToggle.setState(false);
-            previewToggle.setEnabled(false);
-        }
-        else
-        {
-            previewToggle.setEnabled(true);
-        } });
-    previewToggle.setEnabled(appSettings.isFramingEnabled());
+    framingToggle.setOnChange([this](bool state) { appSettings.setFramingEnabled(state); });
 
     jobRecoveryToggle.setState(appSettings.isJobRecoveryEnabled());
     jobRecoveryToggle.setOnChange([this](bool state)
@@ -231,20 +220,20 @@ SettingsScreen::SettingsScreen(WifiManager &wifiManager, GrblController &grblCon
     });
 
     controlScrollPanel.addChild(&jogFeedRow, 0, 0);
-    controlScrollPanel.addChild(&framingFeedRow, 0, 38);
-    controlScrollPanel.addChild(&safeZRow, 0, 38 + 38);
-    controlScrollPanel.addChild(&previewLabel, 8, 122);
-    controlScrollPanel.addChild(&previewToggle, 192, 120);
-    controlScrollPanel.addChild(&framingLabel, 8, 154);
-    controlScrollPanel.addChild(&framingToggle, 192, 152);
-    controlScrollPanel.addChild(&jobRecoveryLabel, 8, 188);
-    controlScrollPanel.addChild(&jobRecoveryToggle, 192, 186);
-    controlScrollPanel.addChild(&buzzerLabel, 8, 222);
-    controlScrollPanel.addChild(&buzzerToggle, 192, 220);
-    controlScrollPanel.addChild(&screenSleepLabel, 8, 256);
-    controlScrollPanel.addChild(&screenSleepToggle, 192, 254);
-    controlScrollPanel.addChild(&screenSleepMinutesRow, 0, 290);
-    controlScrollPanel.addChild(&languageRow, 0, 324);
+    controlScrollPanel.addChild(&framingFeedRow, 0, 48);
+    controlScrollPanel.addChild(&safeZRow, 0, 96);
+    controlScrollPanel.addChild(&previewLabel, 0, 144);
+    controlScrollPanel.addChild(&previewToggle, 240, 144);
+    controlScrollPanel.addChild(&framingLabel, 0, 192);
+    controlScrollPanel.addChild(&framingToggle, 240, 192);
+    controlScrollPanel.addChild(&jobRecoveryLabel, 0, 240);
+    controlScrollPanel.addChild(&jobRecoveryToggle, 240, 240);
+    controlScrollPanel.addChild(&buzzerLabel, 0, 288);
+    controlScrollPanel.addChild(&buzzerToggle, 240, 288);
+    controlScrollPanel.addChild(&screenSleepLabel, 0, 336);
+    controlScrollPanel.addChild(&screenSleepToggle, 240, 336);
+    controlScrollPanel.addChild(&screenSleepMinutesRow, 0, 384);
+    controlScrollPanel.addChild(&languageRow, 0, 432);
 
     // general
 
@@ -310,7 +299,7 @@ SettingsScreen::SettingsScreen(WifiManager &wifiManager, GrblController &grblCon
 
     wifiWidgets = {
         &wifiBackButton, &wifiTitleLabel,
-        &wifiStatusLabel, &wifiDetailLabel,
+        &wifiStatusLabel, &otaLabel, &otaToggle, &wifiDetailLabel,
         &networkList};
 
     machineWidgets = {
@@ -333,7 +322,8 @@ void SettingsScreen::switchToPage(SettingsPage page)
 
     if (page == SettingsPage::Wifi)
     {
-        wifiWidgets = {&wifiBackButton, &wifiTitleLabel, &wifiStatusLabel, &wifiDetailLabel};
+        wifiWidgets = {&wifiBackButton, &wifiTitleLabel, &wifiStatusLabel,
+                       &otaLabel, &otaToggle, &wifiDetailLabel};
 
         if (wifi.getMode() == WifiMode::Connected)
             wifiWidgets.push_back(&forgetNetworkButton);
@@ -370,7 +360,8 @@ void SettingsScreen::draw(DisplayManager &display)
 {
     if (needsClear)
     {
-        display.fillRect(CONTENT_X, CONTENT_Y, CONTENT_WIDTH, CONTENT_HEIGHT, Theme::Background);
+        display.fillRect(Layout::Content.x, Layout::Content.y, Layout::Content.width,
+                         Layout::Content.height, Theme::Background);
         needsClear = false;
     }
 
@@ -407,7 +398,8 @@ void SettingsScreen::update()
     if (currentMode == WifiMode::Connected)
     {
         wifiStatusLabel.setText(tr(StringId::Settings_Connected));
-        wifiDetailLabel.setText(wifi.getConnectedSSID() + "  " + wifi.getIP());
+        wifiDetailLabel.setText(wifi.getConnectedSSID() + "  " + wifi.getIP() +
+                                (appSettings.isOtaEnabled() ? "  OTA" : ""));
     }
     else if (currentMode == WifiMode::Connecting)
     {
@@ -416,7 +408,8 @@ void SettingsScreen::update()
     else if (currentMode == WifiMode::AccessPoint)
     {
         wifiStatusLabel.setText(tr(StringId::Settings_AccessPointMode));
-        wifiDetailLabel.setText(String("CNC-Controller  ") + wifi.getIP());
+        wifiDetailLabel.setText(String("CNC-Controller  ") + wifi.getIP() +
+                                (appSettings.isOtaEnabled() ? "  OTA" : ""));
     }
     else if (currentMode == WifiMode::Scanning)
     {
@@ -425,7 +418,8 @@ void SettingsScreen::update()
 
     if (currentMode != lastMode && currentPage == SettingsPage::Wifi)
     {
-        wifiWidgets = {&wifiBackButton, &wifiTitleLabel, &wifiStatusLabel, &wifiDetailLabel};
+        wifiWidgets = {&wifiBackButton, &wifiTitleLabel, &wifiStatusLabel,
+                       &otaLabel, &otaToggle, &wifiDetailLabel};
 
         if (currentMode == WifiMode::Connected)
             wifiWidgets.push_back(&forgetNetworkButton);
@@ -449,7 +443,6 @@ void SettingsScreen::onEnter()
     framingFeedRow.setValue(String((int)appSettings.getFramingFeedRate()) + " mm/min");
     safeZRow.setValue(String(appSettings.getSafeZHeight(), 1) + " mm");
     previewToggle.setState(appSettings.isGcodePreviewEnabled());
-    previewToggle.setEnabled(appSettings.isFramingEnabled());
     framingToggle.setState(appSettings.isFramingEnabled());
     jobRecoveryToggle.setState(appSettings.isJobRecoveryEnabled());
     buzzerToggle.setState(appSettings.isBuzzerEnabled());

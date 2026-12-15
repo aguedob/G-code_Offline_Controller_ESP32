@@ -15,14 +15,19 @@ void FramingRunner::start(float minX, float minY, float maxX, float maxY, float 
 
     stepCount = 5;
     currentStep = 0;
-    waitingForOk = false;
-    running = true;
-
-    // The tool is powered on for the framing operation, if a power value is provided
+    // Wait for the spindle command before counting an acknowledgement for a move.
+    waitingForOk = true;
     grbl.setSpindlePower(power);
+    running = true;
 }
 
 bool FramingRunner::isRunning() const { return running; }
+
+void FramingRunner::stop()
+{
+    if (running)
+        stopRequested = true;
+}
 
 void FramingRunner::sendNextStep()
 {
@@ -44,6 +49,14 @@ void FramingRunner::sendNextStep()
 
 void FramingRunner::update()
 {
+    if (stopRequested.exchange(false) && running)
+    {
+        grbl.softReset();
+        running = false;
+        waitingForOk = false;
+        return;
+    }
+
     if (!running)
         return;
 
@@ -52,7 +65,13 @@ void FramingRunner::update()
         if (!grbl.hasPendingOk())
             return;
 
-        grbl.consumeOk();
+        if (!grbl.consumeOk())
+        {
+            running = false;
+            waitingForOk = false;
+            grbl.setSpindlePower(0.0f);
+            return;
+        }
         waitingForOk = false;
     }
 

@@ -17,6 +17,7 @@ AppSettingsManager::AppSettingsManager()
     screenSleepEnabled = prefs.getBool("sleepEn", SCREEN_SLEEP_ENABLED_DEFAULT);
     screenSleepMinutes = prefs.getUShort("sleepMin", SCREEN_SLEEP_MINUTES_DEFAULT);
     buzzerEnabled = prefs.getBool("buzzer", BUZZER_ENABLED_DEFAULT);
+    otaEnabled = prefs.getBool("ota", false);
     Serial.printf("[Settings] Cargado: jogFeed=%.1f framFeed=%.1f preview=%d lang=%d\n",
         jogFeedRate, framingFeedRate, gcodePreviewEnabled, (int)language);
 
@@ -102,4 +103,12 @@ void AppSettingsManager::setBuzzerEnabled(bool enabled)
 {
     buzzerEnabled = enabled;
     prefs.putBool("buzzer", enabled);
+}
+
+bool AppSettingsManager::isOtaEnabled() const { return otaEnabled; }
+
+void AppSettingsManager::setOtaEnabled(bool enabled)
+{
+    otaEnabled = enabled;
+    prefs.putBool("ota", enabled);
 }

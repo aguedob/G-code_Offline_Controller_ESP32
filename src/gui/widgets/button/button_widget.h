@@ -25,6 +25,9 @@ public:
     bool isSelected() const;
 
     void setText(const String &text);
+    void setEnabled(bool value);
+    void setAccent(uint16_t color);
+    void setIcon(const uint8_t* bitmap);
 
     const String &getText() const;
 
@@ -34,4 +37,7 @@ private:
     bool pressed = false;
     bool trackingPress = false;
     bool selected = false;
+    bool enabled = true;
+    uint16_t accent = Theme::Panel;
+    const uint8_t* icon = nullptr;
 };

@@ -48,6 +48,9 @@ private:
     String activeFilePath;
 
     IStorageFile* uploadStorageFile = nullptr;
+    bool firmwareUpdateSucceeded = false;
+    bool firmwareUpdateStarted = false;
+    bool firmwareUpdateRestartPending = false;
 
     void handleRoot();
     void handleSystemPage();
@@ -71,6 +74,9 @@ private:
     void handlePreview();
     void handleFileDownload();
     void handleActiveFile();
+    void handleFirmwareUpdatePage();
+    void handleFirmwareUpdate();
+    void handleFirmwareUpdateData();
     
 
     String buildFilesJson(const String& path);

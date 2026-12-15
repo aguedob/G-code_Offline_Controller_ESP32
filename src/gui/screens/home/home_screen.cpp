@@ -1,74 +1,83 @@
 #include "home_screen.h"
 #include "../../../i18n/translations.h"
-
-static constexpr int16_t CONTENT_X = 60;
+#include "../../core/layout.h"
+#include "../../lucide_icons.h"
 
 HomeScreen::HomeScreen(GrblController& grblController)
     : grbl(grblController),
-      statusBadge(Rect{CONTENT_X + 170, 34, 80, 22}, tr(StringId::Home_Ready), Theme::Background, 2),
-      jobPanel(Rect{CONTENT_X + 8, 34, 150, 200}, Theme::Panel, 10),
-      jobCaption(Rect{CONTENT_X + 15, 35, 130, 16}, tr(StringId::Home_InProgress), Theme::TextSecondary, 1, Theme::Panel, false),
-      jobFilename(Rect{CONTENT_X + 15, 49, 130, 20}, tr(StringId::Home_NoFile), Theme::Text, 2, Theme::Panel, true),
-      jobProgress(Rect{CONTENT_X + 15, 156, 130, 10}, Theme::JobPanel, Theme::Progress),
-      jobProgressText(Rect{CONTENT_X + 15, 142, 90, 14}, "0 / 0", Theme::TextSecondary, 1, Theme::Panel, false),
-      jobProgressPercentage(Rect{CONTENT_X + 115, 168, 40, 14}, "0%", Theme::TextSecondary, 1, Theme::Panel, false),
-      elapsedTimeLabel(Rect{CONTENT_X + 15, 168, 90, 14}, "00:00:00", Theme::TextSecondary, 1, Theme::Panel, false),
-
-      xyzPanel(Rect{CONTENT_X + 170, 62, 80, 136}, Theme::Panel, 10),
-      labelX(Rect{CONTENT_X + 178, 68, 30, 14}, tr(StringId::Coords_X), Theme::TextSecondary, 1, Theme::Panel, false),
-      valueX(Rect{CONTENT_X + 178, 80, 64, 16}, "0.000", Theme::Text, 2, Theme::Panel, false),
-      labelY(Rect{CONTENT_X + 178, 100, 30, 14}, tr(StringId::Coords_Y), Theme::TextSecondary, 1, Theme::Panel, false),
-      valueY(Rect{CONTENT_X + 178, 112, 64, 16}, "0.000", Theme::Text, 2, Theme::Panel, false),
-      labelZ(Rect{CONTENT_X + 178, 132, 30, 14}, tr(StringId::Coords_Z), Theme::TextSecondary, 1, Theme::Panel, false),
-      valueZ(Rect{CONTENT_X + 178, 144, 64, 16}, "0.000", Theme::Text, 2, Theme::Panel, false),
-      labelS(Rect{CONTENT_X + 178, 164, 30, 14}, tr(StringId::Home_Speed), Theme::TextSecondary, 1, Theme::Panel, false),
-      valueS(Rect{CONTENT_X + 178, 176, 64, 16}, "0", Theme::Text, 2, Theme::Panel, false),
-
-      powerLabel(Rect{CONTENT_X + 170, 200, 60, 16}, tr(StringId::Home_Power), Theme::TextSecondary, 1, Theme::Background, false),
-      powerBar(Rect{CONTENT_X + 170, 216, 80, 8}, Theme::JobPanel, Theme::Progress),
-
-      gcodePreview(
-          Rect{CONTENT_X + 18, 70, 130, 70},
-          Theme::Background,
-          Theme::TextSecondary,
-          Theme::Text),
-
-      playPauseButton(
-          Rect{CONTENT_X + 14, 188, 40, 40},
-          Icons::Play, Icons::PLAYBACK_WIDTH, Icons::PLAYBACK_HEIGHT,
-          Theme::ButtonPlayBackground,
-          Theme::Text),
-
-      stopButton(
-          Rect{CONTENT_X + 62, 188, 40, 40},
-          Icons::Stop, Icons::PLAYBACK_WIDTH, Icons::PLAYBACK_HEIGHT,
-          Theme::ButtonStopBackground,
-          Theme::Text),
-
-        framingButton(
-              Rect{CONTENT_X + 110, 188, 40, 40},
-              Icons::Framing, Icons::PLAYBACK_WIDTH, Icons::PLAYBACK_HEIGHT,
-              Theme::ButtonPlayBackground,
-              Theme::Text)
+      jobPanel(Rect{8, 38, 172, 108}, Theme::Panel, 4),
+      jobCaption(Rect{10, 40, 166, 12}, "CURRENT JOB", Theme::TextSecondary, 1, Theme::Panel),
+      jobFilename(Rect{10, 52, 166, 18}, tr(StringId::Home_NoFile), Theme::Text, 2, Theme::Panel),
+      gcodePreview(Rect{15, 72, 158, 47}, Theme::Background, Theme::Progress3, Theme::Text),
+      jobProgress(Rect{15, 136, 158, 4}, Theme::JobPanel, Theme::Progress),
+      jobProgressPercentage(Rect{132, 120, 41, 14}, "--", Theme::Text, 1, Theme::Panel, false),
+      elapsedTimeLabel(Rect{10, 120, 115, 14}, "00:00:00", Theme::TextSecondary, 1, Theme::Panel, false),
+      position(Rect{187, 38, 125, 80}, false),
+      overridesButton(Rect{187, 120, 125, 28}, "Overrides"),
+      playPauseButton(Rect{8, 152, 96, 38}, "Start"),
+      stopButton(Rect{112, 152, 96, 38}, "Stop"),
+      framingButton(Rect{216, 152, 96, 38}, "Frame"),
+      backButton(Rect{216, 38, 96, 35}, "Back"),
+      feedLabel(Rect{8, 76, 110, 30}, "Feed", Theme::Text, 2),
+      feedDown(Rect{120, 77, 52, 35}, "-10%"),
+      feedReset(Rect{178, 77, 76, 35}, "--"),
+      feedUp(Rect{260, 77, 52, 35}, "+10%"),
+      spindleLabel(Rect{8, 114, 110, 30}, "Spindle", Theme::Text, 2),
+      spindleDown(Rect{120, 115, 52, 35}, "-10%"),
+      spindleReset(Rect{178, 115, 76, 35}, "--"),
+      spindleUp(Rect{260, 115, 52, 35}, "+10%")
 {
-    statusBadge.setBadge(Theme::Progress, 11);
+    playPauseButton.setAccent(Theme::ButtonPlayBackground);
+    playPauseButton.setIcon(Lucide::Start);
+    stopButton.setAccent(Theme::ButtonStopBackground);
+    stopButton.setIcon(Lucide::Stop);
+    framingButton.setIcon(Lucide::Frame);
+    overridesButton.setIcon(Lucide::Overrides);
+    for (auto* control : {&playPauseButton, &stopButton, &framingButton, &overridesButton})
+        control->setEnabled(false);
 
-    playPauseButton.setOnPress([this]()
-                               { if (onPlayPause) onPlayPause(); });
-    stopButton.setOnPress([this]()
-                          { if (onStop) onStop(); });
-    framingButton.setOnPress([this]()
-                             { if (onFraming) onFraming(); });
+    playPauseButton.setOnPress([this]() { if (onPlayPause) onPlayPause(); });
+    stopButton.setOnPress([this]() { if (onStop) onStop(); });
+    framingButton.setOnPress([this]() { if (onFraming) onFraming(); });
+    overridesButton.setOnPress([this]() { showOverrides(true); });
+    backButton.setOnPress([this]() { showOverrides(false); });
 
-    // Order = z-order of drawing and touch priority
-    widgets = {
-        &jobPanel, &xyzPanel, &statusBadge,
-        &jobCaption, &jobFilename, &jobProgressPercentage,
-        &gcodePreview,
-        &jobProgress, &jobProgressText,
-        &labelX, &valueX, &labelY, &valueY, &labelZ, &valueZ, &labelS, &valueS, &elapsedTimeLabel,
-        &powerLabel, &powerBar,
-        &playPauseButton, &stopButton, &framingButton};
+    feedDown.setOnPress([this]() { grbl.adjustOverride(GrblOverride::Feed, -1); });
+    feedReset.setOnPress([this]() { grbl.adjustOverride(GrblOverride::Feed, 0); });
+    feedUp.setOnPress([this]() { grbl.adjustOverride(GrblOverride::Feed, 1); });
+    spindleDown.setOnPress([this]() { grbl.adjustOverride(GrblOverride::Spindle, -1); });
+    spindleReset.setOnPress([this]() { grbl.adjustOverride(GrblOverride::Spindle, 0); });
+    spindleUp.setOnPress([this]() { grbl.adjustOverride(GrblOverride::Spindle, 1); });
+
+    jobWidgets = {&jobPanel, &jobCaption, &jobFilename, &gcodePreview, &jobProgress,
+                  &jobProgressPercentage, &elapsedTimeLabel, &position, &overridesButton,
+                  &playPauseButton, &stopButton, &framingButton};
+    overrideWidgets = {&backButton, &feedLabel, &feedDown, &feedReset, &feedUp,
+                       &spindleLabel, &spindleDown, &spindleReset, &spindleUp, &playPauseButton, &stopButton};
+    widgets = jobWidgets;
+}
+
+void HomeScreen::showOverrides(bool show)
+{
+    widgets = show ? overrideWidgets : jobWidgets;
+    clearContent = true;
+    invalidateAll();
+}
+
+void HomeScreen::onExit()
+{
+    showOverrides(false);
+}
+
+void HomeScreen::draw(DisplayManager& display)
+{
+    if (clearContent)
+    {
+        display.fillRect(Layout::Content.x, Layout::Content.y, Layout::Content.width,
+                         Layout::Content.height, Theme::Background);
+        clearContent = false;
+    }
+    IScreen::draw(display);
 }
 
 void HomeScreen::loadJob(IStorageDriver& driver, const String& path, bool previewEnabled, bool framingEnabled)
@@ -79,7 +88,7 @@ void HomeScreen::loadJob(IStorageDriver& driver, const String& path, bool previe
     gcodePreview.clearPath();
     gcodePreview.setDisabledMessage(!previewEnabled);
 
-    if (framingEnabled)
+    if (framingEnabled || previewEnabled)
     {
         GCodeFileInfo info = GCodeFileAnalyzer::analyze(driver, path, previewEnabled);
 
@@ -98,7 +107,7 @@ void HomeScreen::loadJob(IStorageDriver& driver, const String& path, bool previe
         projectMinY = info.minY;
         projectMaxX = info.maxX;
         projectMaxY = info.maxY;
-        projectBoundsValid = true;
+        projectBoundsValid = framingEnabled;
 
         if (previewEnabled)
         {
@@ -127,7 +136,6 @@ void HomeScreen::loadJob(IStorageDriver& driver, const String& path, bool previe
     gcodePreview.setProgress(0);
 
     jobProgress.setValue(0);
-    jobProgressText.setText(totalLines ? "0 / " + String(totalLines) : "0 / ?");
     jobProgressPercentage.setText(totalLines ? "0%" : "--");
 }
 void HomeScreen::setOnPlayPause(ActionCallback callback) { onPlayPause = callback; }
@@ -157,77 +165,52 @@ namespace
     }
 }
 
-void HomeScreen::updateMachineState(JobState jobState, const GrblStatus &status, uint32_t currentLine, uint32_t totalLinesParam, unsigned long elapsedSeconds, size_t filePosition, size_t fileSize)
+void HomeScreen::updateMachineState(JobState jobState, const GrblStatus& status, uint32_t line,
+                                    uint32_t lines, unsigned long elapsedSeconds,
+                                    size_t filePosition, size_t fileSize, bool framing)
 {
-    valueX.setText(String(status.x, 3));
-    valueY.setText(String(status.y, 3));
-    valueZ.setText(String(status.z, 3));
-    valueS.setText(String((int)status.feedRate));
+    const bool connected = grbl.getConnectionState() == GrblConnectionState::Connected;
+    const bool idle = connected && status.state == GrblState::Idle;
+    const bool running = jobState == JobState::Running;
+    const bool paused = jobState == JobState::Paused;
+    const bool loaded = jobState == JobState::Loaded || jobState == JobState::Completed;
+    const bool resume = paused || (running && status.state == GrblState::Hold);
+
+    playPauseButton.setText(resume ? "Resume" : running ? "Pause" : "Start");
+    playPauseButton.setIcon(running && !resume ? Lucide::Pause : Lucide::Start);
+    playPauseButton.setAccent(running && !resume ? Theme::ButtonPauseBackground : Theme::ButtonPlayBackground);
+    playPauseButton.setEnabled(connected && !framing &&
+                               (resume ? status.state == GrblState::Hold && status.holdComplete
+                                       : running ? status.state == GrblState::Run || idle
+                                                 : loaded && idle));
+    stopButton.setEnabled(running || paused || framing);
+    framingButton.setEnabled(idle && loaded && !framing && projectBoundsValid);
+
+    const bool canOverride = connected && (running || paused) &&
+                             (status.state == GrblState::Run || status.state == GrblState::Hold);
+    const bool canFeed = canOverride && status.feedOverride > 0;
+    const bool canSpindle = canOverride && status.spindleOverride > 0;
+    overridesButton.setEnabled(canFeed || canSpindle);
+    overridesButton.setText(connected ? "F" + String(static_cast<int>(status.feedRate)) +
+                                       "  S" + String(static_cast<int>(status.spindleSpeed)) : String("F--  S--"));
+    for (auto* button : {&feedDown, &feedReset, &feedUp})
+        button->setEnabled(canFeed);
+    for (auto* button : {&spindleDown, &spindleReset, &spindleUp})
+        button->setEnabled(canSpindle);
+
+    feedReset.setText(status.feedOverride ? String(status.feedOverride) + "%" : String("--"));
+    spindleReset.setText(status.spindleOverride ? String(status.spindleOverride) + "%" : String("--"));
+    feedLabel.setText("Feed " + String(static_cast<int>(status.feedRate)));
+    spindleLabel.setText("Spindle " + String(static_cast<int>(status.spindleSpeed)));
+    position.setPositionStatus(status, connected);
     elapsedTimeLabel.setText(formatElapsed(elapsedSeconds));
+    gcodePreview.setCursor(connected && status.positionValid && status.workPosition, status.x, status.y);
 
-    float powerPercent = constrain(status.spindleSpeed / grbl.getMaxSpindleSpeed() * 100.0f, 0.0f, 100.0f);
-    powerBar.setValue(powerPercent);
-
-    gcodePreview.setCursor(status.x, status.y);
-
-    String stateText;
-    uint16_t stateColor;
-
-    switch (jobState)
-    {
-    case JobState::Running:
-        stateText = tr(StringId::Home_Running);
-        stateColor = Theme::Success;
-        playPauseButton.setIcon(Icons::Pause);
-        break;
-    case JobState::Paused:
-        stateText = tr(StringId::Home_Paused);
-        stateColor = Theme::Warning;
-        playPauseButton.setIcon(Icons::Play);
-        break;
-    case JobState::Completed:
-        stateText = tr(StringId::Home_Completed);
-        stateColor = Theme::Progress;
-        playPauseButton.setIcon(Icons::Play);
-        break;
-    case JobState::Error:
-        stateText = tr(StringId::Home_Error);
-        stateColor = Theme::Error;
-        playPauseButton.setIcon(Icons::Play);
-        break;
-    default:
-        stateText = tr(StringId::Home_Ready);
-        stateColor = Theme::TextSecondary;
-        playPauseButton.setIcon(Icons::Play);
-        break;
-    }
-
-    statusBadge.setText(stateText);
-    statusBadge.setBadge(stateColor, 11);
-
-    if (totalLinesParam > 0)
-    {
-        float percent = (float)currentLine * 100.0f / (float)totalLinesParam;
-
-        jobProgress.setValue(percent);
-        jobProgressText.setText(String(currentLine) + " / " + String(totalLinesParam));
-        jobProgressPercentage.setText(String((int)percent) + "%");
-
-        gcodePreview.setProgress(percent);
-    }
-    else
-    {
-        // Quick mode without pre-scanning (calculates based on bytes read)
-        float percent = 0.0f;
-        if (fileSize > 0)
-        {
-            percent = (float)filePosition * 100.0f / (float)fileSize;
-            percent = constrain(percent, 0.0f, 100.0f);
-        }
-        jobProgress.setValue(percent);
-        jobProgressText.setText(String(currentLine) + " / ?");
-        jobProgressPercentage.setText(String((int)percent) + "%");
-    }
+    const float percent = lines ? line * 100.0f / lines : fileSize ? filePosition * 100.0f / fileSize : 0.0f;
+    const float bounded = constrain(percent, 0.0f, 100.0f);
+    jobProgress.setValue(bounded);
+    jobProgressPercentage.setText(String(static_cast<int>(bounded)) + "%");
+    gcodePreview.setProgress(bounded);
 }
 
 bool HomeScreen::hasValidProjectBounds() const { return projectBoundsValid; }

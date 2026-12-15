@@ -80,5 +80,8 @@ private:
     GcodeConsoleModalWidget gcodeConsole;
 
     bool laserModeSynced = false;
+    bool otaStarted = false;
     void redrawAllIncludingModals();
+    bool hasActiveMotion() const;
+    void updateOta();
 };

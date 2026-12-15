@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <atomic>
 #include "grbl_controller.h"
 
 class FramingRunner
@@ -10,6 +11,7 @@ public:
 
     void start(float minX, float minY, float maxX, float maxY, float feedRate, float power = 0.0f);
     void update();
+    void stop();
 
     bool isRunning() const;
 
@@ -23,7 +25,8 @@ private:
     uint8_t stepCount = 0;
     uint8_t currentStep = 0;
 
-    bool running = false;
+    std::atomic<bool> running{false};
+    std::atomic<bool> stopRequested{false};
     bool waitingForOk = false;
     float feedRate = 0;
 

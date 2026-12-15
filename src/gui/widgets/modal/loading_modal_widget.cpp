@@ -45,7 +45,7 @@ void LoadingModalWidget::draw(DisplayManager& display)
     if (!visible || !dirty)
         return;
 
-    display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Border);
+    display.fillRect(screenBounds.x, screenBounds.y, screenBounds.width, screenBounds.height, Theme::Background);
 
     panel.invalidate();
     messageLabel.invalidate();
